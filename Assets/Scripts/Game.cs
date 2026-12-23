@@ -171,6 +171,7 @@ namespace Scavenger
         public void StartRun(GameMode m)
         {
             mode = m;
+            GameFlow.Enter(GamePhase.Battle, "StartRun");
             disconnectNotified = false;
             over = false;
             paused = false;
@@ -834,6 +835,7 @@ namespace Scavenger
         public void TogglePause()
         {
             paused = !paused;
+            GameFlow.Enter(paused ? GamePhase.Paused : GamePhase.Battle, "TogglePause");
             running = !paused; // 暂停时停止战斗逻辑（Enemy.Update 检查 running）
             Time.timeScale = paused ? 0f : 1f;
             Notify(paused ? "已暂停" : "继续");
@@ -847,6 +849,7 @@ namespace Scavenger
 
         public void ResignToMenu()
         {
+            GameFlow.Enter(GamePhase.MainMenu, "ResignToMenu");
             running = false;
             over = true;
             paused = false;

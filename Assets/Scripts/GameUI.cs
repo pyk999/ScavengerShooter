@@ -638,6 +638,7 @@ namespace Scavenger
 
         public void ShowLogin()
         {
+            GameFlow.Enter(GamePhase.Login, "ShowLogin");
             HideAllPages();
             PlayMusic(MusicManager.Login);
             if (loginRoot == null) return;
@@ -2629,6 +2630,7 @@ namespace Scavenger
 
         public void ShowSelect()
         {
+            GameFlow.Enter(GamePhase.CharacterSelect, "ShowSelect");
             HideAllPages();
             PlayMusic(MusicManager.Menu);
             selectRoot.SetActive(true);
@@ -2889,6 +2891,7 @@ namespace Scavenger
 
         public void ShowLevelSelect()
         {
+            GameFlow.Enter(GamePhase.LevelSelect, "ShowLevelSelect");
             // 每次进入都按当前登录账号的进度重建页面（刚解锁的新关卡 / 切换账号后立即生效）
             if (levelSelectRoot != null)
             {
@@ -2969,6 +2972,10 @@ namespace Scavenger
             // 7. 存档数据（数据模块演示：查看摘要 / 备份 / 还原 / 清空当前账号进度）
             AddSettingRowV2(settingsRoot, font, "icon_gear", Tr("存档数据", "Save Data"), y0 + step * 6);
             MakeSaveDataButtonV2(settingsRoot, y0 + step * 6);
+
+            // 8. 框架信息（框架模块演示：状态机阶段 / 事件总线 / 模块清单 / 最近流程事件）
+            AddSettingRowV2(settingsRoot, font, "icon_gear", Tr("框架信息", "Framework"), y0 + step * 7);
+            MakeFrameworkButtonV2(settingsRoot, y0 + step * 7);
 
             // 返回按钮（底部居中）
             var backBtn = MakeButton(settingsRoot, Tr("返回", "Back"), font, Vector2.zero, new Vector2(200, 52), BtnOrange, () => ShowMenu());
@@ -3267,6 +3274,54 @@ namespace Scavenger
             MakeSaveAction(body, Tr("关闭", "Close"), 240f, by, new Color(0.96f, 0.92f, 0.82f, 1f), CloseSavePanel);
         }
 
+        // ===== 框架信息面板（框架模块）：实时状态机阶段 + EventBus 计数 + 模块清单 + 最近流程事件 =====
+        GameObject frameworkPanel;
+        void MakeFrameworkButtonV2(GameObject parent, float yFromTop)
+        {
+            var btn = MakeButton(parent, Tr("查看架构", "Architecture"), font(), Vector2.zero, new Vector2(150f, 44f), new Color(0.96f, 0.92f, 0.82f, 1f), OpenFrameworkPanel);
+            var rt = (RectTransform)btn.transform;
+            rt.anchorMin = new Vector2(0.5f, 1f); rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = new Vector2(90f, -yFromTop);
+        }
+
+        void CloseFrameworkPanel()
+        {
+            if (frameworkPanel != null) { Destroy(frameworkPanel); frameworkPanel = null; }
+        }
+
+        void OpenFrameworkPanel()
+        {
+            CloseFrameworkPanel();
+            ModuleRegistry.EnsureBooted();
+            frameworkPanel = new GameObject("FrameworkPanel");
+            frameworkPanel.transform.SetParent(settingsRoot.transform, false);
+            SetFullStretch(frameworkPanel);
+            var dim = frameworkPanel.AddComponent<Image>();
+            dim.color = new Color(0.05f, 0.04f, 0.03f, 0.62f);
+            dim.raycastTarget = true;
+            const float ow = 820f, oh = 640f;
+            var frame = MakePanel(frameworkPanel, Vector2.zero, new Vector2(ow, oh), new Color(0.23f, 0.13f, 0.07f, 1f));
+            frame.GetComponent<Image>().raycastTarget = true;
+            var body = MakePanel(frame, Vector2.zero, new Vector2(ow - 14f, oh - 14f), new Color(0.955f, 0.905f, 0.79f, 1f));
+            var title = MakeText(body, Tr("框架 · 状态机 / 事件总线 / 模块", "Framework: State Machine / Event Bus / Modules"), font(), 24, new Vector2(0f, (oh - 14f) * 0.5f - 38f), TextAnchor.MiddleCenter);
+            title.color = new Color(0.24f, 0.13f, 0.06f);
+            title.fontStyle = FontStyle.Bold;
+            var txt = MakeText(body, ModuleRegistry.Report(), font(), 15, Vector2.zero, TextAnchor.UpperLeft);
+            txt.color = new Color(0.22f, 0.12f, 0.06f);
+            txt.horizontalOverflow = HorizontalWrapMode.Wrap;
+            txt.verticalOverflow = VerticalWrapMode.Overflow;
+            txt.lineSpacing = 1.08f;
+            {
+                var rt = (RectTransform)txt.transform;
+                rt.anchorMin = new Vector2(0.5f, 0.5f); rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.pivot = new Vector2(0f, 1f);
+                rt.anchoredPosition = new Vector2(-(ow - 14f) * 0.5f + 34f, (oh - 14f) * 0.5f - 78f);
+                rt.sizeDelta = new Vector2(ow - 14f - 68f, 450f);
+            }
+            var close = MakeButton(body, Tr("关闭", "Close"), font(), new Vector2(0f, -oh * 0.5f + 48f), new Vector2(170f, 42f), new Color(0.96f, 0.92f, 0.82f, 1f), CloseFrameworkPanel);
+        }
+
         // 语言：简体中文 ⇄ English（主菜单 + 设置页文字立即切换并保存；其他页面暂未翻译）
         void MakeLangButtonV2(GameObject parent, float yFromTop)
         {
@@ -3310,6 +3365,7 @@ namespace Scavenger
 
         public void ShowSettings()
         {
+            GameFlow.Enter(GamePhase.Settings, "ShowSettings");
             HideAllPages();
             settingsRoot.SetActive(true);
             PlayMusic(MusicManager.Menu);
@@ -3464,13 +3520,14 @@ namespace Scavenger
 
         public void ShowPause()
         {
+            GameFlow.Enter(GamePhase.Paused, "ShowPause");
             // 打开暂停页时关闭 TAB 面板（互斥，只显示一种界面）
             if (tabPanel != null && tabPanel.activeSelf) SetTabPanel(false);
             RefreshPauseSoundLabel();   // 每次打开暂停页都按当前实际音量显示 开 / 关
             pauseRoot.SetActive(true);
             PlayMusic(MusicManager.Gate);
         }
-        public void HidePause() { if (pauseRoot != null) pauseRoot.SetActive(false); PlayMusic(MusicManager.Battle); }
+        public void HidePause() { GameFlow.Enter(GamePhase.Battle, "HidePause"); if (pauseRoot != null) pauseRoot.SetActive(false); PlayMusic(MusicManager.Battle); }
 
         // ---------- 开局加载 ----------
         void BuildLoading(Font font)
@@ -3814,6 +3871,7 @@ namespace Scavenger
 
         public void ShowShop()
         {
+            GameFlow.Enter(GamePhase.Shop, "ShowShop");
             HideAllPages();
             PlayMusic(MusicManager.Shop);
             BuildShopRows(GetUIFont());   // 按当前登录账号的存档重刷价格/已购状态
@@ -3977,6 +4035,7 @@ namespace Scavenger
 
         public void ShowSupply()
         {
+            GameFlow.Enter(GamePhase.SupplyShop, "ShowSupply");
             if (supplyRoot == null) return;
             PlayMusic(MusicManager.Shop);
             supplyRoot.SetActive(true);
@@ -4195,6 +4254,7 @@ namespace Scavenger
 
         public void ShowRoomList()
         {
+            GameFlow.Enter(GamePhase.RoomLobby, "ShowRoomList");
             HideAllPages();
             PlayMusic(MusicManager.Menu);
             roomRoot.SetActive(true);
@@ -4231,6 +4291,7 @@ namespace Scavenger
 
         public void ShowLevelComplete(int wave)
         {
+            GameFlow.Enter(GamePhase.LevelComplete, "ShowLevelComplete");
             levelCompleteRoot.SetActive(true);
             if (levelCompleteNextBtn != null) levelCompleteNextBtn.SetActive(true);
             int level = LevelThemes.LevelForWave(wave);
@@ -4241,6 +4302,7 @@ namespace Scavenger
         // 打完第 5 关的关底大 Boss（第 100 波）：通关结算（复用关卡完成界面，去掉「进入下一关」）
         public void ShowGameCleared(int score, int wave)
         {
+            GameFlow.Enter(GamePhase.GameCleared, "ShowGameCleared");
             levelCompleteRoot.SetActive(true);
             if (levelCompleteNextBtn != null) levelCompleteNextBtn.SetActive(false);
             levelCompleteTitle.text = "恭喜通关！";
@@ -4279,6 +4341,7 @@ namespace Scavenger
 
         public void ShowMenu()
         {
+            GameFlow.Enter(GamePhase.MainMenu, "ShowMenu");
             HideAllPages();
             menuRoot.SetActive(true);
             PlayMusic(MusicManager.Menu);
@@ -4297,6 +4360,7 @@ namespace Scavenger
 
         public void ShowGate()
         {
+            GameFlow.Enter(GamePhase.BlessingGate, "ShowGate");
             gateRoot.SetActive(true);
             PlayMusic(MusicManager.Gate);
             var g = Game.Instance.gate;
@@ -4509,6 +4573,7 @@ namespace Scavenger
 
         public void ShowResult(int score, int wave)
         {
+            GameFlow.Enter(GamePhase.Result, "ShowResult");
             HideAllPages();
             PlayMusic(MusicManager.Result);
             resultRoot.SetActive(true);
