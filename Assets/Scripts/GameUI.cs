@@ -2978,6 +2978,7 @@ namespace Scavenger
             AddSettingRowV2(settingsRoot, font, "icon_gear", Tr("框架信息", "Framework"), y0 + step * 7);
             MakeFrameworkButtonV2(settingsRoot, y0 + step * 7);
             MakeHotUpdateSmallButton(settingsRoot);
+            MakeAdSmallButton(settingsRoot);
 
             // 返回按钮（底部居中）
             var backBtn = MakeButton(settingsRoot, Tr("返回", "Back"), font, Vector2.zero, new Vector2(200, 52), BtnOrange, () => ShowMenu());
@@ -3375,6 +3376,125 @@ namespace Scavenger
             float by = -oh * 0.5f + 50f;
             var check = MakeButton(body, Tr("检查更新", "Check for updates"), font(), new Vector2(-115f, by), new Vector2(210f, 42f), new Color(0.96f, 0.78f, 0.55f, 1f), () => { HotUpdateService.FireCheck(true); });
             var close = MakeButton(body, Tr("关闭", "Close"), font(), new Vector2(115f, by), new Vector2(190f, 42f), new Color(0.96f, 0.92f, 0.82f, 1f), CloseHotUpdatePanel);
+        }
+
+        // ===== 广告功能面板（广告模块）：Banner 占位 + 激励视频 / 插屏模拟播放 + 次数与奖励统计 =====
+        GameObject adPanel;
+        Text adReportText;
+        void MakeAdSmallButton(GameObject parent)
+        {
+            var btn = MakeButton(parent, Tr("广告福利", "Ad Rewards"), font(), Vector2.zero, new Vector2(150f, 44f), new Color(0.96f, 0.92f, 0.82f, 1f), OpenAdPanel);
+            var rt = (RectTransform)btn.transform;
+            rt.anchorMin = new Vector2(0.5f, 1f); rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = new Vector2(302f, -104f);
+            rt.sizeDelta = new Vector2(150f, 44f);
+        }
+
+        void CloseAdPanel()
+        {
+            if (adPanel != null) { Destroy(adPanel); adPanel = null; adReportText = null; }
+        }
+
+        void OpenAdPanel()
+        {
+            CloseAdPanel();
+            AdService.RecordBannerImpression();
+            adPanel = new GameObject("AdPanel");
+            adPanel.transform.SetParent(settingsRoot.transform, false);
+            SetFullStretch(adPanel);
+            var dim = adPanel.AddComponent<Image>();
+            dim.color = new Color(0.05f, 0.04f, 0.03f, 0.62f);
+            dim.raycastTarget = true;
+            const float ow = 880f, oh = 720f;
+            var frame = MakePanel(adPanel, Vector2.zero, new Vector2(ow, oh), new Color(0.23f, 0.13f, 0.07f, 1f));
+            frame.GetComponent<Image>().raycastTarget = true;
+            var body = MakePanel(frame, Vector2.zero, new Vector2(ow - 14f, oh - 14f), new Color(0.955f, 0.905f, 0.79f, 1f));
+            var title = MakeText(body, Tr("广告福利 · 模拟广告 SDK", "Ad Rewards · Mock Ad SDK"), font(), 24, new Vector2(0f, (oh - 14f) * 0.5f - 38f), TextAnchor.MiddleCenter);
+            title.color = new Color(0.24f, 0.13f, 0.06f);
+            title.fontStyle = FontStyle.Bold;
+            adReportText = MakeText(body, AdService.Report(), font(), 15, Vector2.zero, TextAnchor.UpperLeft);
+            adReportText.color = new Color(0.22f, 0.12f, 0.06f);
+            adReportText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            adReportText.verticalOverflow = VerticalWrapMode.Overflow;
+            adReportText.lineSpacing = 1.1f;
+            {
+                var rt = (RectTransform)adReportText.transform;
+                rt.anchorMin = new Vector2(0.5f, 0.5f); rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.pivot = new Vector2(0f, 1f);
+                rt.anchoredPosition = new Vector2(-(ow - 14f) * 0.5f + 34f, (oh - 14f) * 0.5f - 76f);
+                rt.sizeDelta = new Vector2(ow - 14f - 68f, 420f);
+            }
+            var updater = adReportText.gameObject.AddComponent<AdPanelUpdater>();
+            updater.text = adReportText;
+            // 模拟 Banner 占位条
+            var banner = MakePanel(body, new Vector2(0f, -oh * 0.5f + 166f), new Vector2(ow - 130f, 56f), new Color(0.24f, 0.17f, 0.11f, 1f));
+            var btxt = MakeText(banner, Tr("Banner 广告位（Mock 模拟） · 拾荒射手 · 感谢游玩", "Banner Ad (Mock) · Scavenger Shooter"), font(), 18, Vector2.zero, TextAnchor.MiddleCenter);
+            btxt.color = new Color(0.96f, 0.88f, 0.70f);
+            var brt = (RectTransform)btxt.transform; brt.anchorMin = Vector2.zero; brt.anchorMax = Vector2.one; brt.offsetMin = Vector2.zero; brt.offsetMax = Vector2.zero;
+            float by = -oh * 0.5f + 82f;
+            MakeButton(body, Tr("看激励视频 +100", "Rewarded Video +100"), font(), new Vector2(-240f, by), new Vector2(250f, 44f), new Color(0.96f, 0.78f, 0.55f, 1f), () =>
+            {
+                string reason;
+                if (!AdService.CanWatchRewarded(out reason)) { ShowToast(reason); return; }
+                PlayMockAd(AdFormat.Rewarded, res => { ShowToast(res.message); });
+            });
+            MakeButton(body, Tr("播放插屏广告", "Interstitial Ad"), font(), new Vector2(5f, by), new Vector2(210f, 44f), new Color(0.96f, 0.92f, 0.82f, 1f), () =>
+            {
+                PlayMockAd(AdFormat.Interstitial, res => { ShowToast(res.message); });
+            });
+            MakeButton(body, Tr("关闭", "Close"), font(), new Vector2(235f, by), new Vector2(180f, 44f), new Color(0.96f, 0.92f, 0.82f, 1f), CloseAdPanel);
+        }
+
+        // 模拟广告播放器（由 MockAdProvider.Show 调用）；倒计时结束后领奖或自动关闭
+        public void PlayMockAd(AdFormat format, System.Action<AdResult> onClosed)
+        {
+            var root = new GameObject("MockAdOverlay");
+            root.transform.SetParent(settingsRoot.transform, false);
+            SetFullStretch(root);
+            var dim = root.AddComponent<Image>();
+            dim.color = new Color(0.015f, 0.015f, 0.025f, 0.93f);
+            dim.raycastTarget = true;
+            const float ow = 680f, oh = 440f;
+            var frame = MakePanel(root, Vector2.zero, new Vector2(ow, oh), new Color(0.23f, 0.13f, 0.07f, 1f));
+            frame.GetComponent<Image>().raycastTarget = true;
+            var body = MakePanel(frame, Vector2.zero, new Vector2(ow - 14f, oh - 14f), new Color(0.955f, 0.905f, 0.79f, 1f));
+            float halfH = (oh - 14f) * 0.5f;
+            var tag = MakeText(body, "模拟广告 · MOCK AD", font(), 16, new Vector2(0f, halfH - 28f), TextAnchor.MiddleCenter);
+            tag.color = new Color(0.45f, 0.27f, 0.12f);
+            tag.fontStyle = FontStyle.Bold;
+            var adBox = MakePanel(body, new Vector2(0f, 62f), new Vector2(500f, 150f), new Color(0.28f, 0.17f, 0.10f, 1f));
+            var adTitle = MakeText(adBox, format == AdFormat.Rewarded ? "激励视频广告（模拟）\n拾荒射手 · 看视频领金币" : "插屏广告（模拟）\n拾荒射手 · 感谢游玩", font(), 24, Vector2.zero, TextAnchor.MiddleCenter);
+            adTitle.color = new Color(1f, 0.90f, 0.72f);
+            adTitle.horizontalOverflow = HorizontalWrapMode.Wrap;
+            var art = (RectTransform)adTitle.transform; art.anchorMin = Vector2.zero; art.anchorMax = Vector2.one; art.offsetMin = new Vector2(10f, 0f); art.offsetMax = new Vector2(-10f, 0f);
+            var countdown = MakeText(body, "", font(), 17, new Vector2(0f, -36f), TextAnchor.MiddleCenter);
+            countdown.color = new Color(0.24f, 0.13f, 0.06f);
+            countdown.fontStyle = FontStyle.Bold;
+            var barBg = MakePanel(body, new Vector2(0f, -66f), new Vector2(480f, 24f), new Color(0.24f, 0.15f, 0.09f, 1f));
+            var fill = MakePanel(body, Vector2.zero, Vector2.zero, new Color(0.96f, 0.60f, 0.24f, 1f));
+            var frt = (RectTransform)fill.transform;
+            frt.anchorMin = new Vector2(0.5f, 0.5f); frt.anchorMax = new Vector2(0.5f, 0.5f);
+            frt.pivot = new Vector2(0f, 0.5f);
+            frt.anchoredPosition = new Vector2(-230f, -66f);
+            frt.sizeDelta = new Vector2(0f, 18f);
+            fill.GetComponent<Image>().raycastTarget = false;
+            var player = root.AddComponent<MockAdPlayer>();
+            player.format = format;
+            player.duration = format == AdFormat.Rewarded ? AdService.RewardedSeconds : AdService.InterstitialSeconds;
+            player.countdownText = countdown;
+            player.fillBar = frt;
+            float by = -oh * 0.5f + 58f;
+            var claim = MakeButton(body, Tr("领取奖励 +100", "Claim +100"), font(), new Vector2(-135f, by), new Vector2(250f, 44f), new Color(0.96f, 0.78f, 0.55f, 1f), () => player.OnClaim());
+            claim.gameObject.SetActive(false);
+            var skip = MakeButton(body, Tr("跳过", "Skip"), font(), new Vector2(145f, by), new Vector2(170f, 44f), new Color(0.96f, 0.92f, 0.82f, 1f), () => player.OnSkip());
+            player.claimButton = claim;
+            player.claimLabel = claim.GetComponentInChildren<Text>();
+            player.onClosed = raw =>
+            {
+                var fin = AdService.OnAdClosed(raw);
+                if (onClosed != null) onClosed(fin);
+            };
         }
 
         // 语言：简体中文 ⇄ English（主菜单 + 设置页文字立即切换并保存；其他页面暂未翻译）
