@@ -1,0 +1,49 @@
+# Unity 工程忽略项（只提交 Assets / Packages / ProjectSettings / 文档 / .github）
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+
+# IDE / 生成工程文件
+.vs/
+.vscode/
+.idea/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# 构建产物（发布包走 GitHub Releases，不进仓库）
+build/
+Build/
+Builds/
+Release/
+*.zip
+*.7z
+*.rar
+*.apk
+*.aab
+*.exe
+*.pdb
+*.mdb
+*.so
+
+# 本地运行数据 / 临时
+*.csproj.DotSettings
+sysinfo.txt
+crashlytics-build.properties
+*.tmp
+*.log
+!Assets/**/*.dll

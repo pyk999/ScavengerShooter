@@ -1,0 +1,57 @@
+name: Build Windows Player
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build StandaloneWindows64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-StandaloneWindows64-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-StandaloneWindows64-
+
+      # 需要仓库 Secrets 里配置 UNITY_LICENSE（GameCI 文档：https://game.ci/docs/github/activation）
+      # 也可使用 UNITY_EMAIL / UNITY_PASSWORD / UNITY_SERIAL 序列号方式
+      - name: Build project
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        with:
+          unityVersion: 2022.3.62f3c1
+          targetPlatform: StandaloneWindows64
+          buildName: 拾荒射手
+          buildsPath: build
+
+      - name: Zip build
+        run: |
+          cd build/StandaloneWindows64
+          zip -r ../../拾荒射手_Windows_x64.zip .
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ScavengerShooter-Windows-x64
+          path: 拾荒射手_Windows_x64.zip
+
+      - name: Create GitHub Release (tag push)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: 拾荒射手_Windows_x64.zip
+          generate_release_notes: true
