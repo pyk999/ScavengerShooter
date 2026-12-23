@@ -137,7 +137,8 @@ namespace Scavenger
         static Sprite V4(string key)
         {
             if (v4Cache.TryGetValue(key, out var s) && s != null) return s;
-            var tex = Resources.Load<Texture2D>($"Sprites/v4/{key}");
+            // 热更覆盖优先：persistentDataPath/hot/Sprites/v4/<key>.png → 没有则回退打包的 Resources
+            var tex = HotUpdateService.TryLoadTexture($"Sprites/v4/{key}") ?? Resources.Load<Texture2D>($"Sprites/v4/{key}");
             if (tex == null) return null;
             s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
             v4Cache[key] = s;
@@ -333,7 +334,7 @@ namespace Scavenger
         static Sprite LoginSprite(string key)
         {
             if (loginSpriteCache.TryGetValue(key, out var s) && s != null) return s;
-            var tex = Resources.Load<Texture2D>($"Sprites/login/{key}");
+            var tex = HotUpdateService.TryLoadTexture($"Sprites/login/{key}") ?? Resources.Load<Texture2D>($"Sprites/login/{key}");
             if (tex == null) return null;
             tex.filterMode = FilterMode.Point;
             s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
@@ -2976,6 +2977,7 @@ namespace Scavenger
             // 8. 框架信息（框架模块演示：状态机阶段 / 事件总线 / 模块清单 / 最近流程事件）
             AddSettingRowV2(settingsRoot, font, "icon_gear", Tr("框架信息", "Framework"), y0 + step * 7);
             MakeFrameworkButtonV2(settingsRoot, y0 + step * 7);
+            MakeHotUpdateSmallButton(settingsRoot);
 
             // 返回按钮（底部居中）
             var backBtn = MakeButton(settingsRoot, Tr("返回", "Back"), font, Vector2.zero, new Vector2(200, 52), BtnOrange, () => ShowMenu());
@@ -3320,6 +3322,59 @@ namespace Scavenger
                 rt.sizeDelta = new Vector2(ow - 14f - 68f, 450f);
             }
             var close = MakeButton(body, Tr("关闭", "Close"), font(), new Vector2(0f, -oh * 0.5f + 48f), new Vector2(170f, 42f), new Color(0.96f, 0.92f, 0.82f, 1f), CloseFrameworkPanel);
+        }
+
+        // ===== 热更面板（热更模块）：显示内容版本/状态/更新源/热更目录，并提供“检查更新”按钮 =====
+        GameObject hotUpdatePanel;
+        void MakeHotUpdateSmallButton(GameObject parent)
+        {
+            // 设置页右上角小入口，不占 8 行设置项的位置
+            var btn = MakeButton(parent, Tr("热更新", "Hot Update"), font(), Vector2.zero, new Vector2(150f, 44f), new Color(0.96f, 0.92f, 0.82f, 1f), OpenHotUpdatePanel);
+            var rt = (RectTransform)btn.transform;
+            rt.anchorMin = new Vector2(0.5f, 1f); rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = new Vector2(302f, -56f);
+            rt.sizeDelta = new Vector2(150f, 44f);
+        }
+
+        void CloseHotUpdatePanel()
+        {
+            if (hotUpdatePanel != null) { Destroy(hotUpdatePanel); hotUpdatePanel = null; }
+        }
+
+        void OpenHotUpdatePanel()
+        {
+            CloseHotUpdatePanel();
+            hotUpdatePanel = new GameObject("HotUpdatePanel");
+            hotUpdatePanel.transform.SetParent(settingsRoot.transform, false);
+            SetFullStretch(hotUpdatePanel);
+            var dim = hotUpdatePanel.AddComponent<Image>();
+            dim.color = new Color(0.05f, 0.04f, 0.03f, 0.62f);
+            dim.raycastTarget = true;
+            const float ow = 880f, oh = 660f;
+            var frame = MakePanel(hotUpdatePanel, Vector2.zero, new Vector2(ow, oh), new Color(0.23f, 0.13f, 0.07f, 1f));
+            frame.GetComponent<Image>().raycastTarget = true;
+            var body = MakePanel(frame, Vector2.zero, new Vector2(ow - 14f, oh - 14f), new Color(0.955f, 0.905f, 0.79f, 1f));
+            var title = MakeText(body, Tr("热更新 · GitHub Release 内容热更", "Hot Update · GitHub Release content patch"), font(), 24, new Vector2(0f, (oh - 14f) * 0.5f - 38f), TextAnchor.MiddleCenter);
+            title.color = new Color(0.24f, 0.13f, 0.06f);
+            title.fontStyle = FontStyle.Bold;
+            var txt = MakeText(body, HotUpdateService.Report(), font(), 15, Vector2.zero, TextAnchor.UpperLeft);
+            txt.color = new Color(0.22f, 0.12f, 0.06f);
+            txt.horizontalOverflow = HorizontalWrapMode.Wrap;
+            txt.verticalOverflow = VerticalWrapMode.Overflow;
+            txt.lineSpacing = 1.1f;
+            {
+                var rt = (RectTransform)txt.transform;
+                rt.anchorMin = new Vector2(0.5f, 0.5f); rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.pivot = new Vector2(0f, 1f);
+                rt.anchoredPosition = new Vector2(-(ow - 14f) * 0.5f + 34f, (oh - 14f) * 0.5f - 76f);
+                rt.sizeDelta = new Vector2(ow - 14f - 68f, 470f);
+            }
+            var updater = txt.gameObject.AddComponent<HotUpdatePanelUpdater>();
+            updater.text = txt;
+            float by = -oh * 0.5f + 50f;
+            var check = MakeButton(body, Tr("检查更新", "Check for updates"), font(), new Vector2(-115f, by), new Vector2(210f, 42f), new Color(0.96f, 0.78f, 0.55f, 1f), () => { HotUpdateService.FireCheck(true); });
+            var close = MakeButton(body, Tr("关闭", "Close"), font(), new Vector2(115f, by), new Vector2(190f, 42f), new Color(0.96f, 0.92f, 0.82f, 1f), CloseHotUpdatePanel);
         }
 
         // 语言：简体中文 ⇄ English（主菜单 + 设置页文字立即切换并保存；其他页面暂未翻译）
