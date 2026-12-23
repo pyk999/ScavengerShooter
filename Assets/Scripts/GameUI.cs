@@ -2979,6 +2979,7 @@ namespace Scavenger
             MakeFrameworkButtonV2(settingsRoot, y0 + step * 7);
             MakeHotUpdateSmallButton(settingsRoot);
             MakeAdSmallButton(settingsRoot);
+            MakePaymentSmallButton(settingsRoot);
 
             // 返回按钮（底部居中）
             var backBtn = MakeButton(settingsRoot, Tr("返回", "Back"), font, Vector2.zero, new Vector2(200, 52), BtnOrange, () => ShowMenu());
@@ -3495,6 +3496,106 @@ namespace Scavenger
                 var fin = AdService.OnAdClosed(raw);
                 if (onClosed != null) onClosed(fin);
             };
+        }
+
+        // ===== 充值商店面板（支付模块）：PlayFab 云订单 + 模拟收银台 =====
+        GameObject paymentPanel;
+        Text paymentReportText;
+        void MakePaymentSmallButton(GameObject parent)
+        {
+            var btn = MakeButton(parent, Tr("充值商店", "Top Up"), font(), Vector2.zero, new Vector2(150f, 44f), new Color(0.96f, 0.92f, 0.82f, 1f), OpenPaymentPanel);
+            var rt = (RectTransform)btn.transform;
+            rt.anchorMin = new Vector2(0.5f, 1f); rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = new Vector2(302f, -152f);
+            rt.sizeDelta = new Vector2(150f, 44f);
+        }
+
+        void ClosePaymentPanel()
+        {
+            if (paymentPanel != null) { Destroy(paymentPanel); paymentPanel = null; paymentReportText = null; }
+        }
+
+        void OpenPaymentPanel()
+        {
+            ClosePaymentPanel();
+            PlayFabService.FireLoginAndSync();
+            paymentPanel = new GameObject("PaymentPanel");
+            paymentPanel.transform.SetParent(settingsRoot.transform, false);
+            SetFullStretch(paymentPanel);
+            var dim = paymentPanel.AddComponent<Image>();
+            dim.color = new Color(0.05f, 0.04f, 0.03f, 0.62f);
+            dim.raycastTarget = true;
+            const float ow = 920f, oh = 780f;
+            var frame = MakePanel(paymentPanel, Vector2.zero, new Vector2(ow, oh), new Color(0.23f, 0.13f, 0.07f, 1f));
+            frame.GetComponent<Image>().raycastTarget = true;
+            var body = MakePanel(frame, Vector2.zero, new Vector2(ow - 14f, oh - 14f), new Color(0.955f, 0.905f, 0.79f, 1f));
+            var title = MakeText(body, Tr("充值商店 · PlayFab 云订单（模拟支付）", "Top Up · PlayFab Cloud Orders (Mock)"), font(), 24, new Vector2(0f, (oh - 14f) * 0.5f - 38f), TextAnchor.MiddleCenter);
+            title.color = new Color(0.24f, 0.13f, 0.06f);
+            title.fontStyle = FontStyle.Bold;
+            paymentReportText = MakeText(body, PaymentService.Report(), font(), 15, Vector2.zero, TextAnchor.UpperLeft);
+            paymentReportText.color = new Color(0.22f, 0.12f, 0.06f);
+            paymentReportText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            paymentReportText.verticalOverflow = VerticalWrapMode.Overflow;
+            paymentReportText.lineSpacing = 1.1f;
+            {
+                var rt = (RectTransform)paymentReportText.transform;
+                rt.anchorMin = new Vector2(0.5f, 0.5f); rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.pivot = new Vector2(0f, 1f);
+                rt.anchoredPosition = new Vector2(-(ow - 14f) * 0.5f + 34f, (oh - 14f) * 0.5f - 76f);
+                rt.sizeDelta = new Vector2(ow - 14f - 68f, 470f);
+            }
+            var updater = paymentReportText.gameObject.AddComponent<PaymentPanelUpdater>();
+            updater.text = paymentReportText;
+            var lb = MakeText(body, Tr("选择充值档位（模拟支付，不会真实扣款）：", "Choose a top-up pack (mock checkout, no real charge):"), font(), 18, new Vector2(0f, -oh * 0.5f + 228f), TextAnchor.MiddleCenter);
+            lb.color = new Color(0.28f, 0.16f, 0.07f);
+            lb.fontStyle = FontStyle.Bold;
+            for (int i = 0; i < PaymentService.Products.Count; i++)
+            {
+                var p = PaymentService.Products[i];
+                float x = -300f + i * 200f;
+                MakeButton(body, "¥" + p.priceYuan + " / " + p.coins + "币", font(), new Vector2(x, -oh * 0.5f + 174f), new Vector2(180f, 44f), i == 0 ? new Color(0.96f, 0.78f, 0.55f, 1f) : new Color(0.96f, 0.92f, 0.82f, 1f), () => PaymentService.BeginPurchase(p.id));
+            }
+            float by = -oh * 0.5f + 62f;
+            MakeButton(body, Tr("同步到 PlayFab", "Sync to PlayFab"), font(), new Vector2(-200f, by), new Vector2(240f, 42f), new Color(0.96f, 0.92f, 0.82f, 1f), () => { PlayFabService.FireLoginAndSync(); ShowToast("正在登录/同步 PlayFab…"); });
+            MakeButton(body, Tr("刷新", "Refresh"), font(), new Vector2(45f, by), new Vector2(160f, 42f), new Color(0.96f, 0.92f, 0.82f, 1f), () => { if (paymentReportText != null) paymentReportText.text = PaymentService.Report(); });
+            MakeButton(body, Tr("关闭", "Close"), font(), new Vector2(215f, by), new Vector2(150f, 42f), new Color(0.96f, 0.92f, 0.82f, 1f), ClosePaymentPanel);
+        }
+
+        // 模拟收银台（由 MockPaymentProvider.Pay 调用）：点微信/支付宝模拟按钮即视为支付成功；取消不发奖
+        public void ShowMockCheckout(PayOrder order, System.Action<bool> onDone)
+        {
+            var root = new GameObject("MockCheckoutOverlay");
+            root.transform.SetParent(settingsRoot.transform, false);
+            SetFullStretch(root);
+            var dim = root.AddComponent<Image>();
+            dim.color = new Color(0.01f, 0.01f, 0.02f, 0.94f);
+            dim.raycastTarget = true;
+            const float ow = 720f, oh = 480f;
+            var frame = MakePanel(root, Vector2.zero, new Vector2(ow, oh), new Color(0.23f, 0.13f, 0.07f, 1f));
+            frame.GetComponent<Image>().raycastTarget = true;
+            var body = MakePanel(frame, Vector2.zero, new Vector2(ow - 14f, oh - 14f), new Color(0.955f, 0.905f, 0.79f, 1f));
+            float halfH = (oh - 14f) * 0.5f;
+            var title = MakeText(body, Tr("模拟收银台 · Mock Checkout", "Mock Checkout"), font(), 24, new Vector2(0f, halfH - 36f), TextAnchor.MiddleCenter);
+            title.color = new Color(0.24f, 0.13f, 0.06f); title.fontStyle = FontStyle.Bold;
+            var note = MakeText(body, Tr("课程答辩演示：这是模拟支付，不会真实扣款", "Course demo: mock payment, no real charge"), font(), 16, new Vector2(0f, halfH - 78f), TextAnchor.MiddleCenter);
+            note.color = new Color(0.50f, 0.25f, 0.09f);
+            string info = "商品：" + order.productName + "    金币：" + order.coins + (order.bonusCoins > 0 ? "（含首充双倍赠送 +" + order.bonusCoins + "）" : "（首充双倍已用过）") +
+                "\n应付金额：¥" + order.priceYuan + "    订单号：" + order.orderId + "    下单时间：" + order.createdAt +
+                "\n支付渠道：" + order.provider + "    云端：PlayFab Title " + PlayFabService.TitleId +
+                "\n请选择模拟支付方式：点击下面任一支付方式即视为支付成功并发放金币";
+            var infoText = MakeText(body, info, font(), 17, new Vector2(0f, 30f), TextAnchor.MiddleCenter);
+            infoText.color = new Color(0.22f, 0.12f, 0.06f);
+            infoText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            infoText.lineSpacing = 1.15f;
+            {
+                var rt = (RectTransform)infoText.transform;
+                rt.sizeDelta = new Vector2(ow - 90f, 190f);
+            }
+            float by = -oh * 0.5f + 62f;
+            MakeButton(body, Tr("微信支付（模拟）", "WeChat Pay (mock)"), font(), new Vector2(-205f, by), new Vector2(210f, 44f), new Color(0.96f, 0.78f, 0.55f, 1f), () => { Destroy(root); if (onDone != null) onDone(true); });
+            MakeButton(body, Tr("支付宝（模拟）", "Alipay (mock)"), font(), new Vector2(0f, by), new Vector2(180f, 44f), new Color(0.96f, 0.78f, 0.55f, 1f), () => { Destroy(root); if (onDone != null) onDone(true); });
+            MakeButton(body, Tr("取消支付", "Cancel"), font(), new Vector2(195f, by), new Vector2(170f, 44f), new Color(0.96f, 0.92f, 0.82f, 1f), () => { Destroy(root); if (onDone != null) onDone(false); });
         }
 
         // 语言：简体中文 ⇄ English（主菜单 + 设置页文字立即切换并保存；其他页面暂未翻译）
