@@ -122,8 +122,9 @@ namespace Scavenger
             }
             catch (Exception e)
             {
-                LastError = e.Message;
-                Say("热更异常：" + e.Message, "异常：" + e.Message);
+                LastError = e.ToString();
+                Debug.LogException(e);
+                Say("热更异常：" + e.Message, "异常：" + e.ToString());
                 return false;
             }
             finally { Busy = false; }
@@ -151,11 +152,9 @@ namespace Scavenger
                 {
                     req.timeout = 240;
                     var op = req.SendWebRequest();
-                    while (!op.isDone)
-                    {
-                        Status = "正在下载 v" + m.version + " 热更包… " + Mathf.RoundToInt(Mathf.Clamp01(req.downloadProgress) * 100f) + "%";
-                        await UniTask.Yield();
-                    }
+                    Status = "正在下载 v" + m.version + " 热更包…";
+                    // 直接 await AsyncOperation：批量无窗口模式下 UniTask.Yield() 的 PlayerLoop 注入可能未初始化，故不使用轮询
+                    await op;
                     if (req.result != UnityWebRequest.Result.Success)
                     {
                         LastError = req.error ?? "下载失败";
@@ -163,8 +162,10 @@ namespace Scavenger
                         return false;
                     }
                     var bytes = req.downloadHandler.data;
-                    if (bytes == null || bytes.Length < 32) { Say("热更包为空，已拒绝应用"); return false; }
+                    Debug.Log("[HotUpdate] 下载完成 result=" + req.result + " responseCode=" + req.responseCode + " bytes=" + (bytes == null ? -1 : bytes.Length));
+                    if (bytes == null || bytes.Length < 32) { Say("热更包为空，已拒绝应用", "bytes=" + (bytes == null ? -1 : bytes.Length) + " code=" + req.responseCode); return false; }
                     File.WriteAllBytes(zipPath, bytes);
+                    Say("下载完成，正在校验 SHA256…", "已写入 " + zipPath + " (" + bytes.Length + " bytes)");
                 }
             }
             else Say("发现已下载且校验通过的 v" + m.version + " 热更包，跳过下载");
