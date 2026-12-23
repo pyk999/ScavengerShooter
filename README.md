@@ -38,8 +38,8 @@ Unity 2D 像素风俯视角/横屏射击肉鸽小游戏：黄昏荒野拾荒者�
 | 模块 | 状态 | 说明 |
 |---|---|---|
 | 网络模块 | ✅ | 局域网联机：UDP 广播找房（27777）+ TCP 长连接（27778）+ hello/welcome 握手 + 主机权威 20Hz 世界快照 + 客机 20Hz 位置/开火/技能请求；主机代客机结算梅火区与砚震退；断线回退提示 |
-| 数据模块 | ✅ | `UserDatabase`（账号+salt/SHA-256 密码+各账号进度）持久化到 `persistentDataPath/users.json`；`SaveSystem` 原子写入、备份/还原、进度清空、摘要；设置页→存档数据面板 |
-| 常用插件 | ⏳ | 计划接入 UniTask / Luban 等 |
+| 数据模块 | ✅ | `UserDatabase`（账号+salt/SHA-256 密码+各账号进度）持久化到 `persistentDataPath/users.json`；`SaveSystem` 原子写入、手动备份/还原、进度清空、摘要；设置页→存档数据面板；UniTask 每 60 秒/失焦自动备份 `users_autobackup.json` |
+| 常用插件 | ✅ | 引入 Cysharp **UniTask 2.5.12**（MIT 开源，嵌入 `Packages/com.cysharp.unitask`）；`UniTaskAutoSave`：`UniTask.Delay(60s, ignoreTimeScale:true)` 异步循环自动备份到 `users_autobackup.json`，失焦/暂停立即备份，退出用 `CancellationToken` 取消任务 |
 | 框架模块 | ⏳ | 已有 Singleton / 对象池 / 工厂 / 策略；计划补 GameFlow 状态机与事件总线 |
 | 热更模块 | ⏳ | 计划: version.json + zip 资源热更 |
 | 游戏发布 | ⏳ | 本地已打包；本 README 附带 GitHub Actions 自动构建 + Release 流程 |

@@ -16,6 +16,8 @@ namespace Scavenger
         public static string DataDir { get { return Application.persistentDataPath; } }
         public static string UsersPath { get { return Path.Combine(DataDir, "users.json"); } }
         public static string BackupPath { get { return Path.Combine(DataDir, "users_backup.json"); } }
+        // UniTask 自动备份（每 60 秒 + 失焦/暂停时触发；独立于手动备份槽，不会覆盖用户手动备份）
+        public static string AutoBackupPath { get { return Path.Combine(DataDir, "users_autobackup.json"); } }
 
         // ---------- 原子写入 ----------
         public static bool AtomicWrite(string path, string content)
@@ -98,7 +100,7 @@ namespace Scavenger
             try
             {
                 sb.AppendLine("存档文件：users.json  " + SizeText(UsersPath) + (File.Exists(UsersPath) ? "（" + File.GetLastWriteTime(UsersPath).ToString("MM-dd HH:mm") + "）" : "（未创建）"));
-                sb.AppendLine("备份文件：users_backup.json  " + SizeText(BackupPath));
+                sb.AppendLine("手动备份：users_backup.json  " + SizeText(BackupPath) + "    自动备份(UniTask)：users_autobackup.json  " + SizeText(AutoBackupPath));
                 sb.AppendLine("目录：" + DataDir);
             }
             catch { }

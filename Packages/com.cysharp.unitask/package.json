@@ -1,0 +1,27 @@
+{
+  "name": "com.cysharp.unitask",
+  "displayName": "UniTask",
+  "author": {
+    "name": "Cysharp, Inc.",
+    "url": "https://cysharp.co.jp/en/"
+  },
+  "version": "2.5.12",
+  "unity": "2018.4",
+  "description": "Provides an efficient async/await integration to Unity.",
+  "keywords": [
+    "async/await",
+    "async",
+    "Task",
+    "UniTask"
+  ],
+  "license": "MIT",
+  "category": "Task",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Cysharp/UniTask",
+    "revision": "bb18bb4a2cf4ecd48514823b6a9b29a1574e9b72"
+  },
+  "publishConfig": {
+    "registry": "https://package.openupm.com"
+  }
+}
