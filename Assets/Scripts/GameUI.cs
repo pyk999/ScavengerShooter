@@ -5647,7 +5647,7 @@ namespace Scavenger
             go.transform.SetParent(parent.transform, false);
             var img = go.AddComponent<Image>();
             img.color = color;
-            img.sprite = Gfx.RoundedRect9(32, 32, Color.white, 10, 0); // 圆角（奶油卡）
+            img.sprite = Gfx.RoundedRect9(48, 48, Color.white, 7, 18); // 9 宫格：必须有 border=18，四角才不会被整张拉伸成模糊大圆角 blob
             img.type = Image.Type.Sliced;
             var rt = go.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(0.5f, 0.5f);
