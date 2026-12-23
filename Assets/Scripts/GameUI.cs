@@ -4376,89 +4376,132 @@ namespace Scavenger
             roomRoot.transform.SetParent(canvas.transform, false);
             SetFullStretch(roomRoot);
             roomRoot.AddComponent<Image>().color = new Color(0.16f, 0.11f, 0.07f, 0f); // 透明占位
-            AddPageBg(roomRoot, 0.40f);
+            AddPageBg(roomRoot, 0.42f);
             roomRoot.SetActive(false);
-            // 独立子 Canvas 隔离
             roomRoot.AddComponent<Canvas>().overrideSorting = false;
             roomRoot.AddComponent<GraphicRaycaster>();
 
-            // 标题 + 副标题（锚顶）
-            var title = MakeText(roomRoot, "局域网联机", font, 40, Vector2.zero, TextAnchor.MiddleCenter);
-            title.color = TextOnDark;
-            title.fontStyle = FontStyle.Bold;
-            AddShadow(title);
+            // 标题 + 副标题（顶锚）
+            var title = MakeText(roomRoot, "局域网联机", font, 42, Vector2.zero, TextAnchor.MiddleCenter);
+            title.color = TextOnDark; title.fontStyle = FontStyle.Bold; AddShadow(title);
             {
                 var rt = (RectTransform)title.transform;
                 rt.anchorMin = new Vector2(0.5f, 1f); rt.anchorMax = new Vector2(0.5f, 1f);
                 rt.pivot = new Vector2(0.5f, 1f);
-                rt.anchoredPosition = new Vector2(0, -20);
-                rt.sizeDelta = new Vector2(400, 52);
+                rt.anchoredPosition = new Vector2(0f, -22f); rt.sizeDelta = new Vector2(420f, 52f);
             }
-            var sub = MakeText(roomRoot, "主机创建房间 · 好友输入房间号加入", font, 14, Vector2.zero, TextAnchor.MiddleCenter);
-            sub.color = new Color(0.95f, 0.90f, 0.80f, 0.9f);
+            var sub = MakeText(roomRoot, "同一 Wi-Fi 下：主机创建房间，好友输入 4 位房间号加入", font, 16, Vector2.zero, TextAnchor.MiddleCenter);
+            sub.color = new Color(0.95f, 0.90f, 0.80f, 0.92f); AddShadow(sub);
             {
                 var rt = (RectTransform)sub.transform;
                 rt.anchorMin = new Vector2(0.5f, 1f); rt.anchorMax = new Vector2(0.5f, 1f);
                 rt.pivot = new Vector2(0.5f, 1f);
-                rt.anchoredPosition = new Vector2(0, -70);
-                rt.sizeDelta = new Vector2(400, 24);
+                rt.anchoredPosition = new Vector2(0f, -78f); rt.sizeDelta = new Vector2(700f, 24f);
             }
 
-            // 房间号输入框
-            var roomCodeInput = MakePanel(roomRoot, new Vector2(0, -130), new Vector2(220, 54), PanelPaper);
-            var inputText = MakeText(roomCodeInput, "输入房间号", font, 22, Vector2.zero, TextAnchor.MiddleCenter);
-            inputText.color = TextMuted;
-            roomCodeText = inputText;
-
-            // 屏幕数字键盘（1-9 + 0 + 退格，点击录入，任何平台可用；布局相对输入框下方）
-            var keypad = new GameObject("Keypad");
-            keypad.transform.SetParent(roomRoot.transform, false);
-            // 3 列 4 行：1/2/3、4/5/6、7/8/9、退格/0/（空）
-            for (int k = 1; k <= 9; k++)
+            // 主卡片：深棕外框 + 奶油内板（9 宫格小圆角）
+            const float ow = 660f, oh = 690f;
+            var frame = MakePanel(roomRoot, Vector2.zero, new Vector2(ow, oh), new Color(0.23f, 0.13f, 0.07f, 1f));
+            frame.name = "RoomCardFrame";
             {
-                int digit = k;
-                int col = (k - 1) % 3;
-                int row = (k - 1) / 3;
-                var kb = MakeButton(keypad, digit.ToString(), font, new Vector2(-80f + col * 80f, 140f - row * 62f), new Vector2(72, 54), new Color(0.96f, 0.92f, 0.82f), () => TypeDigit(digit.ToString()));
-            }
-            // 第四行：退格 / 0
-            var kbBack = MakeButton(keypad, "←", font, new Vector2(-80f, 140f - 3 * 62f), new Vector2(72, 54), new Color(0.96f, 0.92f, 0.82f), () => TypeBackspace());
-            var kb0 = MakeButton(keypad, "0", font, new Vector2(0f, 140f - 3 * 62f), new Vector2(72, 54), new Color(0.96f, 0.92f, 0.82f), () => TypeDigit("0"));
-
-            // 显示房间号（创建后）
-            roomCodeDisplay = MakeText(roomRoot, "", font, 28, Vector2.zero, TextAnchor.MiddleCenter);
-            roomCodeDisplay.color = AccentGold;
-            {
-                var rt = (RectTransform)roomCodeDisplay.transform;
+                var rt = (RectTransform)frame.transform;
                 rt.anchorMin = new Vector2(0.5f, 1f); rt.anchorMax = new Vector2(0.5f, 1f);
                 rt.pivot = new Vector2(0.5f, 1f);
-                rt.anchoredPosition = new Vector2(0, -470);
-                rt.sizeDelta = new Vector2(400, 36);
+                rt.anchoredPosition = new Vector2(0f, -108f); rt.sizeDelta = new Vector2(ow, oh);
+            }
+            var body = MakePanel(frame, Vector2.zero, new Vector2(ow - 14f, oh - 14f), new Color(0.955f, 0.905f, 0.79f, 1f));
+            body.name = "RoomCardBody";
+            float halfH = (oh - 14f) * 0.5f;
+
+            var joinH = MakeText(body, "加入好友的房间", font, 24, new Vector2(0f, halfH - 38f), TextAnchor.MiddleCenter);
+            joinH.color = new Color(0.24f, 0.13f, 0.06f); joinH.fontStyle = FontStyle.Bold;
+
+            // 4 个房间号数字格
+            roomDigitTexts = new Text[4];
+            for (int i = 0; i < 4; i++)
+            {
+                float x = -123f + i * 82f;
+                var slotFrame = MakePanel(body, new Vector2(x, halfH - 104f), new Vector2(68f, 82f), new Color(0.23f, 0.13f, 0.07f, 1f));
+                slotFrame.GetComponent<Image>().raycastTarget = false;
+                var slot = MakePanel(slotFrame, Vector2.zero, new Vector2(58f, 72f), new Color(0.985f, 0.955f, 0.87f, 1f));
+                slot.GetComponent<Image>().raycastTarget = false;
+                var d = MakeText(slot, "·", font, 40, Vector2.zero, TextAnchor.MiddleCenter);
+                d.color = new Color(0.66f, 0.56f, 0.43f, 0.8f); d.fontStyle = FontStyle.Bold; d.raycastTarget = false;
+                roomDigitTexts[i] = d;
+            }
+            var hint = MakeText(body, "输入 4 位房间号（点下方数字，或直接用键盘输入）", font, 16, new Vector2(0f, halfH - 165f), TextAnchor.MiddleCenter);
+            hint.color = new Color(0.42f, 0.27f, 0.12f);
+
+            // 数字键盘：3 列 × 4 行（1-9 + 退格/0/清空），每个键 96×60、间距 11
+            string[,] keys = { { "1", "2", "3" }, { "4", "5", "6" }, { "7", "8", "9" }, { "退格", "0", "清空" } };
+            for (int r = 0; r < 4; r++)
+            {
+                for (int c = 0; c < 3; c++)
+                {
+                    string label = keys[r, c];
+                    float x = -108f + c * 108f;
+                    float y = halfH - 228f - r * 71f;
+                    if (label == "退格") MakeLobbyKey(body, label, x, y, TypeBackspace, font, true);
+                    else if (label == "清空") MakeLobbyKey(body, label, x, y, ClearRoomCode, font, true);
+                    else MakeLobbyKey(body, label, x, y, () => TypeDigit(label), font, false);
+                }
             }
 
-            // 底部按钮（顶锚 y=510/572/634）
-            var createBtn = MakeButton(roomRoot, "创建房间", font, Vector2.zero, new Vector2(300, 54), BtnOrange, () => OnCreateRoom());
+            var joinBtn = MakeButton(body, "加入房间", font, new Vector2(0f, halfH - 516f), new Vector2(330f, 54f), BtnOrange, OnJoinByCode);
+            var sep = MakePanel(body, new Vector2(0f, halfH - 541f), new Vector2(560f, 2f), new Color(0.55f, 0.42f, 0.28f, 0.45f));
+            sep.GetComponent<Image>().raycastTarget = false;
+
+            var crH = MakeText(body, "创建新房间", font, 24, new Vector2(0f, halfH - 571f), TextAnchor.MiddleCenter);
+            crH.color = new Color(0.24f, 0.13f, 0.06f); crH.fontStyle = FontStyle.Bold;
+            var crDesc = MakeText(body, "创建后获得 4 位房间号，把房间号告诉好友即可加入\n好友进入后双方自动开局（需在同一 Wi-Fi 或同一电脑双开）", font, 15, new Vector2(0f, halfH - 606f), TextAnchor.MiddleCenter);
+            crDesc.color = new Color(0.40f, 0.25f, 0.11f); crDesc.horizontalOverflow = HorizontalWrapMode.Wrap; crDesc.lineSpacing = 1.05f;
             {
-                var rt = (RectTransform)createBtn.transform;
-                rt.anchorMin = new Vector2(0.5f, 1f); rt.anchorMax = new Vector2(0.5f, 1f);
-                rt.pivot = new Vector2(0.5f, 1f);
-                rt.anchoredPosition = new Vector2(0, -510);
+                var rt = (RectTransform)crDesc.transform; rt.sizeDelta = new Vector2(580f, 36f);
             }
-            var joinBtn = MakeButton(roomRoot, "加入房间", font, Vector2.zero, new Vector2(300, 54), new Color(0.96f, 0.92f, 0.82f), () => OnJoinByCode());
-            {
-                var rt = (RectTransform)joinBtn.transform;
-                rt.anchorMin = new Vector2(0.5f, 1f); rt.anchorMax = new Vector2(0.5f, 1f);
-                rt.pivot = new Vector2(0.5f, 1f);
-                rt.anchoredPosition = new Vector2(0, -572);
-            }
-            var backBtn = MakeButton(roomRoot, "返回", font, Vector2.zero, new Vector2(300, 54), BtnGray, () => ShowMenu());
+            var createBtn = MakeButton(body, "创建房间", font, new Vector2(0f, halfH - 653f), new Vector2(300f, 44f), new Color(0.96f, 0.92f, 0.82f, 1f), OnCreateRoom);
+            // 兼容旧逻辑：创建后写入此 Text（隐藏，不占布局）
+            roomCodeDisplay = MakeText(roomRoot, "", font, 1, Vector2.zero, TextAnchor.MiddleCenter);
+            roomCodeDisplay.gameObject.SetActive(false);
+
+            // 底部返回
+            var backBtn = MakeButton(roomRoot, "返回", font, Vector2.zero, new Vector2(220f, 46f), BtnGray, () => ShowMenu());
             {
                 var rt = (RectTransform)backBtn.transform;
-                rt.anchorMin = new Vector2(0.5f, 1f); rt.anchorMax = new Vector2(0.5f, 1f);
-                rt.pivot = new Vector2(0.5f, 1f);
-                rt.anchoredPosition = new Vector2(0, -634);
+                rt.anchorMin = new Vector2(0.5f, 0f); rt.anchorMax = new Vector2(0.5f, 0f);
+                rt.pivot = new Vector2(0.5f, 0f);
+                rt.anchoredPosition = new Vector2(0f, 44f); rt.sizeDelta = new Vector2(220f, 46f);
+            }
+            RefreshRoomCodeSlots();
+        }
+
+        // 深棕描边 + 奶油内芯的像素风数字键
+        void MakeLobbyKey(GameObject parent, string label, float x, float y, System.Action onClick, Font font, bool small)
+        {
+            var frame = MakePanel(parent, new Vector2(x, y), new Vector2(96f, 60f), new Color(0.23f, 0.13f, 0.07f, 1f));
+            frame.GetComponent<Image>().raycastTarget = false;
+            var inner = MakePanel(frame, Vector2.zero, new Vector2(86f, 50f), small ? new Color(0.90f, 0.82f, 0.68f, 1f) : new Color(0.972f, 0.94f, 0.85f, 1f));
+            var img = inner.GetComponent<Image>(); img.raycastTarget = true;
+            var b = inner.AddComponent<Button>();
+            b.targetGraphic = img; b.transition = Selectable.Transition.None;
+            b.onClick.AddListener(() => { if (onClick != null) onClick(); });
+            var t = MakeText(inner, label, font, small ? 20 : 29, Vector2.zero, TextAnchor.MiddleCenter);
+            t.color = new Color(0.24f, 0.13f, 0.06f); t.fontStyle = FontStyle.Bold; t.raycastTarget = false;
+        }
+
+        Text[] roomDigitTexts;
+        void RefreshRoomCodeSlots()
+        {
+            if (roomDigitTexts == null) return;
+            for (int i = 0; i < 4; i++)
+            {
+                var t = roomDigitTexts[i];
+                if (t == null) continue;
+                bool has = i < typedRoomCode.Length;
+                t.text = has ? typedRoomCode[i].ToString() : "·";
+                t.color = has ? new Color(0.22f, 0.12f, 0.06f) : new Color(0.66f, 0.56f, 0.43f, 0.8f);
             }
         }
+        void ClearRoomCode() { typedRoomCode = ""; RefreshRoomCodeSlots(); }
 
         // 键盘录入（屏幕按键 + 物理键盘共用）
         void TypeDigit(string d)
@@ -4466,7 +4509,7 @@ namespace Scavenger
             if (typedRoomCode.Length < 4)
             {
                 typedRoomCode += d;
-                if (roomCodeText != null) roomCodeText.text = typedRoomCode;
+                RefreshRoomCodeSlots();
             }
         }
         void TypeBackspace()
@@ -4474,7 +4517,7 @@ namespace Scavenger
             if (typedRoomCode.Length > 0)
             {
                 typedRoomCode = typedRoomCode.Substring(0, typedRoomCode.Length - 1);
-                if (roomCodeText != null) roomCodeText.text = typedRoomCode.Length == 0 ? "输入房间号" : typedRoomCode;
+                RefreshRoomCodeSlots();
             }
         }
 
@@ -4535,7 +4578,7 @@ namespace Scavenger
             PlayMusic(MusicManager.Menu);
             roomRoot.SetActive(true);
             typedRoomCode = "";
-            if (roomCodeText != null) roomCodeText.text = "输入房间号";
+            RefreshRoomCodeSlots();
             if (roomCodeDisplay != null) roomCodeDisplay.text = "";
         }
 
@@ -5399,14 +5442,14 @@ namespace Scavenger
                         if (typedRoomCode.Length < 4)
                         {
                             typedRoomCode += k.ToString();
-                            if (roomCodeText != null) roomCodeText.text = typedRoomCode;
+                            RefreshRoomCodeSlots();
                         }
                     }
                 }
                 if (Input.GetKeyDown(KeyCode.Backspace) && typedRoomCode.Length > 0)
                 {
                     typedRoomCode = typedRoomCode.Substring(0, typedRoomCode.Length - 1);
-                    if (roomCodeText != null) roomCodeText.text = typedRoomCode.Length == 0 ? "输入房间号" : typedRoomCode;
+                    RefreshRoomCodeSlots();
                 }
             }
 
