@@ -117,7 +117,7 @@ namespace Scavenger
             new ModuleInfo("游戏发布", "GitHub Public 仓库 + Release v1.0.0（Windows x64 zip）+ GitHub Actions 工作流", true),
             new ModuleInfo("热更模块", "计划：version.json + zip 资源热更 + SHA256 校验 + persistentDataPath 外置覆盖", false),
             new ModuleInfo("广告功能", "计划：IAdProvider + Mock 激励视频 / 插屏 / Banner", false),
-            new ModuleInfo("支付功能", "PaymentService：IPaymentProvider + MockPaymentProvider 模拟收银台，一分钱体验包 ¥0.01 → +1000 金币，订单 orders.json 原子写；PlayFabService：Title 111A80 Client API（LoginWithCustomID / UpdateUserData）同步 profile + orders 到云端", true),
+            new ModuleInfo("支付功能", "PaymentService：一分钱体验包 ¥0.01 → +1000 金币；AlipaySandboxService：支付宝沙箱真实 RSA2 签名 + alipay.trade.page.pay 收银台 + alipay.trade.query 查单（有配置时启用，否则回退 Mock 模拟收银台）；订单 orders.json 原子写；PlayFab Title 111A80 同步 profile + orders", true),
             new ModuleInfo("玩法核心", "CharacterFactory 工厂 + BoneRig 程序动画 + FxManager 对象池 + CharacterDef/BlessingDef 数据驱动策略", true),
         };
 

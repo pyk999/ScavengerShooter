@@ -326,7 +326,7 @@ namespace Scavenger
             AttachCover(flash, key, "elF", jElbF, efx, efy, 10);
             AttachCover(flash, key, "wrF", jWriF, wfx, wfy, 10);
             rig.flashRenderers = flash.ToArray();
-            AttachWings(rig, body);
+            AttachWings(rig, body, key);
             return true;
         }
 
@@ -340,43 +340,63 @@ namespace Scavenger
             if (sr != null) flash.Add(sr);
         }
 
-        // 黄昏之翼：每侧两段关节（肩根→翼肘），2 张部件图（内翼/外翼，96×80 画布像素对齐），挂在躯干背后
-        static Sprite LoadWingSprite(string path)
+        // 黄昏之翼（新版）：128×96 像素金色羽毛翼（右翼 + 镜像左翼），每侧 1 个翼根关节绕上背锚点扇动
+        // 每角色锚点 = 101×96 原立绘的「上背」像素坐标（左上原点），不是头/颈；scale 为翼面缩放
+        static readonly Dictionary<string, Vector3> wingAnchors = new Dictionary<string, Vector3>
+        {
+            { "lan",  new Vector3(42f, 43f, 0.52f) },   // 岚：肩胛背上，翼根被躯干/披风遮住
+            { "mei",  new Vector3(45f, 43f, 0.54f) },   // 梅：长发/斗篷后的上背
+            { "yan",  new Vector3(46f, 41f, 0.52f) },   // 砚：重甲背甲正中，略高
+            { "ying", new Vector3(46f, 41f, 0.54f) },   // 影：紫色披风后背上
+        };
+
+        static Sprite LoadWingSprite(string path, Vector2 pivotNorm)
         {
             var tex = Resources.Load<Texture2D>(path);
             if (tex == null) return null;
             tex.filterMode = FilterMode.Point;
-            return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 1f);
+            // 以翼根（羽毛基部）作为 Sprite pivot，旋转时绕背部锚点扇动
+            return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), pivotNorm, 1f);
         }
 
-        static void AddWingPart(Transform joint, Sprite sp, Vector3 childPos, int order)
+        static void AddWingSprite(Transform joint, Sprite sp, Vector3 localScale, int order)
         {
-            if (sp == null) return;
-            var go = new GameObject("wing_part");
+            if (sp == null || joint == null) return;
+            var go = new GameObject("wing");
             go.transform.SetParent(joint, false);
-            go.transform.localPosition = childPos;
+            go.transform.localPosition = Vector3.zero;
+            go.transform.localRotation = Quaternion.identity;
+            go.transform.localScale = localScale;   // x 方向补偿 body 的横向压缩，保持画好的翼形比例
             var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = sp; sr.sortingOrder = order;
+            sr.sprite = sp; sr.sortingOrder = order;   // 2 = 后臂(3)/腿(5)/躯干(7) 之后 → 在人物背后
         }
 
-        static void AttachWings(BoneRig rig, Transform body)
+        static void AttachWings(BoneRig rig, Transform body, string key)
         {
-            var rIn = LoadWingSprite("Sprites/wings/wingR_inner");
-            var rOut = LoadWingSprite("Sprites/wings/wingR_outer");
-            var lIn = LoadWingSprite("Sprites/wings/wingL_inner");
-            var lOut = LoadWingSprite("Sprites/wings/wingL_outer");
-            if (rIn == null || rOut == null || lIn == null || lOut == null) return;
+            // 右翼根部在画布像素 (20,76)，左翼是水平镜像 → 根部 (108,76)（128×96 画布）
+            const float baseX = 20f, baseY = 76f, w = 128f, h = 96f;
+            var rWing = LoadWingSprite("Sprites/wings/wingR_full", new Vector2(baseX / w, 1f - baseY / h));
+            var lWing = LoadWingSprite("Sprites/wings/wingL_full", new Vector2((w - baseX) / w, 1f - baseY / h));
+            if (rWing == null || lWing == null) return;
+            Vector3 anchor;
+            if (!wingAnchors.TryGetValue(key, out anchor)) anchor = new Vector3(42f, 43f, 0.52f);
+
             var root = new GameObject("Wings");
             root.transform.SetParent(body, false);
-            var jR0 = new GameObject("J_wingR0").transform; jR0.SetParent(root.transform, false); jR0.localPosition = new Vector3(-6f, 26f, 0f);
-            var jL0 = new GameObject("J_wingL0").transform; jL0.SetParent(root.transform, false); jL0.localPosition = new Vector3(6f, 26f, 0f);
-            var jR1 = new GameObject("J_wingR1").transform; jR1.SetParent(jR0, false); jR1.localPosition = new Vector3(30f, 26f, 0f);
-            var jL1 = new GameObject("J_wingL1").transform; jL1.SetParent(jL0, false); jL1.localPosition = new Vector3(-30f, 26f, 0f);
-            AddWingPart(jR0, rIn, new Vector3(34f, 16f, 0f), 2);
-            AddWingPart(jL0, lIn, new Vector3(-34f, 16f, 0f), 2);
-            AddWingPart(jR1, rOut, new Vector3(4f, -10f, 0f), 2);
-            AddWingPart(jL1, lOut, new Vector3(-4f, -10f, 0f), 2);
-            rig.wingsRoot = root; rig.wR0 = jR0; rig.wR1 = jR1; rig.wL0 = jL0; rig.wL1 = jL1;
+            root.transform.localPosition = new Vector3(anchor.x - 50.5f, 48f - anchor.y, 0f);
+            root.transform.localRotation = Quaternion.identity;
+
+            var jR = new GameObject("J_wingR0").transform;
+            jR.SetParent(root.transform, false); jR.localPosition = Vector3.zero; jR.localRotation = Quaternion.identity;
+            var jL = new GameObject("J_wingL0").transform;
+            jL.SetParent(root.transform, false); jL.localPosition = Vector3.zero; jL.localRotation = Quaternion.identity;
+
+            // body 的 localScale.x 会横向压缩翼宽（约 0.738），这里在翼面节点补偿，让 128×96 原比例显示
+            float compX = 1f / Mathf.Max(0.0001f, body.localScale.x);
+            AddWingSprite(jR, rWing, new Vector3(compX * anchor.z, anchor.z, 1f), 2);
+            AddWingSprite(jL, lWing, new Vector3(compX * anchor.z, anchor.z, 1f), 2);
+
+            rig.wingsRoot = root; rig.wR0 = jR; rig.wL0 = jL; rig.wR1 = null; rig.wL1 = null;
             root.SetActive(false);
         }
 

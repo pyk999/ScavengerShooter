@@ -70,6 +70,8 @@ namespace Scavenger
     public static class PaymentService
     {
         public static IPaymentProvider Provider = new MockPaymentProvider();
+        // 有 alipay_sandbox.json 时走支付宝沙箱（真实签名+收银台+查单）；否则回退模拟收银台
+        public static IPaymentProvider ActiveProvider { get { return AlipaySandboxService.IsConfigured ? (IPaymentProvider)AlipaySandboxService.Provider : Provider; } }
         public static bool Busy { get; private set; }
         public static readonly List<PayProduct> Products = new List<PayProduct>
         {
@@ -134,14 +136,14 @@ namespace Scavenger
                 productId = p.id, productName = p.name, priceFen = p.priceFen, coins = p.coins,
                 bonusCoins = 0,   // 不再做首充双倍：固定 +1000 金币
                 status = "待支付", createdAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
-                provider = Provider.Name, playFabId = PlayFabService.PlayFabId ?? ""
+                provider = ActiveProvider.Name, playFabId = PlayFabService.PlayFabId ?? ""
             };
             Busy = true;
             // 同步尝试登录 PlayFab（失败也不阻塞本地模拟支付）
             PlayFabService.FireLoginAndSync();
             orders.Insert(0, o);
             SaveOrders();
-            Provider.Pay(o, res =>
+            ActiveProvider.Pay(o, res =>
             {
                 Busy = false;
                 if (res != null && res.success)
@@ -169,7 +171,7 @@ namespace Scavenger
         {
             EnsureLoaded();
             var sb = new StringBuilder();
-            sb.AppendLine("支付渠道：" + Provider.Name + "    订单文件：" + OrdersPath);
+            sb.AppendLine("支付渠道：" + ActiveProvider.Name + "    订单文件：" + OrdersPath);
             sb.AppendLine("PlayFab 云后端：" + PlayFabService.Status);
             sb.AppendLine("商品档位（一分钱体验包，支付成功固定到账 1000 金币）：");
             foreach (var p in Products) sb.AppendLine("  ¥" + (p.priceFen / 100f).ToString("0.00") + " → " + p.coins + " 金币  ·  " + p.name);
@@ -185,7 +187,13 @@ namespace Scavenger
                 }
             }
             sb.AppendLine("流程：选择档位 → CreateOrder（待支付）→ 模拟收银台 → 回调成功 → 发放金币 → 写 orders.json（原子写）→ 同步到 PlayFab UserData(profile/orders)");
-            sb.AppendLine("说明：模拟支付，不接入真实收款、不真实扣款；PlayFab 使用 Title 111A80 Client API（LoginWithCustomID / UpdateUserData），客户端不保存 Secret Key。");
+            if (AlipaySandboxService.IsConfigured)
+            {
+                sb.AppendLine("支付宝沙箱状态：" + AlipaySandboxService.Status);
+                sb.AppendLine("支付宝沙箱流程：应用私钥 RSA2 签名 → alipay.trade.page.pay 打开浏览器沙箱收银台 → 每 2 秒 alipay.trade.query 查单 → 校验 out_trade_no+金额+TRADE_SUCCESS → 订单已支付 +1000 金币。沙箱为虚拟资金，不真实扣款。");
+                sb.AppendLine("配置：" + AlipaySandboxService.ConfigPathUsed + "（应用私钥只在本地配置文件，不打包进仓库/Release）");
+            }
+            else sb.AppendLine("说明：模拟支付，不接入真实收款、不真实扣款；PlayFab 使用 Title 111A80 Client API（LoginWithCustomID / UpdateUserData），客户端不保存 Secret Key。");
             return sb.ToString().TrimEnd();
         }
     }

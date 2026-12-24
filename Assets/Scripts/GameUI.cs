@@ -3573,7 +3573,7 @@ namespace Scavenger
             var frame = MakePanel(paymentPanel, Vector2.zero, new Vector2(ow, oh), new Color(0.23f, 0.13f, 0.07f, 1f));
             frame.GetComponent<Image>().raycastTarget = true;
             var body = MakePanel(frame, Vector2.zero, new Vector2(ow - 14f, oh - 14f), new Color(0.955f, 0.905f, 0.79f, 1f));
-            var title = MakeText(body, Tr("充值商店 · PlayFab 云订单（模拟支付）", "Top Up · PlayFab Cloud Orders (Mock)"), font(), 24, new Vector2(0f, (oh - 14f) * 0.5f - 38f), TextAnchor.MiddleCenter);
+            var title = MakeText(body, Tr("充值商店 · 一分钱体验包（¥0.01 → 1000金币）", "Top Up · ¥0.01 → 1000 coins"), font(), 24, new Vector2(0f, (oh - 14f) * 0.5f - 38f), TextAnchor.MiddleCenter);
             title.color = new Color(0.24f, 0.13f, 0.06f);
             title.fontStyle = FontStyle.Bold;
             paymentReportText = MakeText(body, PaymentService.Report(), font(), 15, Vector2.zero, TextAnchor.UpperLeft);
@@ -3590,7 +3590,7 @@ namespace Scavenger
             }
             var updater = paymentReportText.gameObject.AddComponent<PaymentPanelUpdater>();
             updater.text = paymentReportText;
-            var lb = MakeText(body, Tr("选择充值档位（模拟支付，不会真实扣款）：", "Choose a top-up pack (mock checkout, no real charge):"), font(), 18, new Vector2(0f, -oh * 0.5f + 228f), TextAnchor.MiddleCenter);
+            var lb = MakeText(body, (AlipaySandboxService.IsConfigured ? Tr("选择充值档位（支付宝沙箱支付：虚拟资金，不真实扣款）：", "Choose a top-up pack (Alipay Sandbox: virtual funds, no real charge):") : Tr("选择充值档位（模拟支付，不会真实扣款）：", "Choose a top-up pack (mock checkout, no real charge):")), font(), 18, new Vector2(0f, -oh * 0.5f + 228f), TextAnchor.MiddleCenter);
             lb.color = new Color(0.28f, 0.16f, 0.07f);
             lb.fontStyle = FontStyle.Bold;
             for (int i = 0; i < PaymentService.Products.Count; i++)
