@@ -18,14 +18,14 @@ namespace Scavenger
     public class PayProduct
     {
         public string id, name;
-        public int priceYuan, coins;
+        public int priceFen, coins;
     }
 
     [Serializable]
     public class PayOrder
     {
         public string orderId, productId, productName, status, createdAt, paidAt, provider, playFabId;
-        public int priceYuan, coins, bonusCoins;
+        public int priceFen, coins, bonusCoins;
     }
 
     [Serializable]
@@ -73,10 +73,8 @@ namespace Scavenger
         public static bool Busy { get; private set; }
         public static readonly List<PayProduct> Products = new List<PayProduct>
         {
-            new PayProduct { id = "pack_6",   name = "拾荒补给包",   priceYuan = 6,   coins = 100 },
-            new PayProduct { id = "pack_30",  name = "旅人补给包",   priceYuan = 30,  coins = 600 },
-            new PayProduct { id = "pack_68",  name = "荒野豪华包",   priceYuan = 68,  coins = 1500 },
-            new PayProduct { id = "pack_128", name = "黄昏典藏包",   priceYuan = 128, coins = 3000 },
+            // 期末课程演示：1 分钱体验包，支付成功固定到账 1000 金币（无首充双倍）
+            new PayProduct { id = "pack_1fen", name = "一分钱体验包（1000金币）", priceFen = 1, coins = 1000 },
         };
         public static string OrdersPath { get { return Path.Combine(Application.persistentDataPath, "orders.json"); } }
         static readonly List<PayOrder> orders = new List<PayOrder>();
@@ -130,12 +128,11 @@ namespace Scavenger
             PayProduct p = Products.Find(x => x.id == productId);
             if (p == null) return;
             EnsureLoaded();
-            bool firstPaid = PaidCount == 0;
             var o = new PayOrder
             {
                 orderId = "SC" + DateTime.Now.ToString("yyyyMMddHHmmss") + UnityEngine.Random.Range(100, 999),
-                productId = p.id, productName = p.name, priceYuan = p.priceYuan, coins = p.coins,
-                bonusCoins = firstPaid ? p.coins : 0,   // 首充双倍（只限首笔已支付订单）
+                productId = p.id, productName = p.name, priceFen = p.priceFen, coins = p.coins,
+                bonusCoins = 0,   // 不再做首充双倍：固定 +1000 金币
                 status = "待支付", createdAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 provider = Provider.Name, playFabId = PlayFabService.PlayFabId ?? ""
             };
@@ -157,7 +154,7 @@ namespace Scavenger
                     SaveOrders();
                     CoreLog.Log("Payment 订单 " + o.orderId + " 已支付 +" + (o.coins + o.bonusCoins) + "金币");
                     PlayFabService.FireLoginAndSync();   // 支付成功后把摘要与订单推送到 PlayFab
-                    if (GameUI.Instance != null) GameUI.Instance.ShowToast("支付成功（模拟）：+" + (o.coins + o.bonusCoins) + " 金币" + (o.bonusCoins > 0 ? "（含首充双倍）" : ""));
+                    if (GameUI.Instance != null) GameUI.Instance.ShowToast((o.status == "已支付" ? "支付成功（模拟）：+" : "支付成功：+") + (o.coins + o.bonusCoins) + " 金币");
                 }
                 else
                 {
@@ -174,8 +171,8 @@ namespace Scavenger
             var sb = new StringBuilder();
             sb.AppendLine("支付渠道：" + Provider.Name + "    订单文件：" + OrdersPath);
             sb.AppendLine("PlayFab 云后端：" + PlayFabService.Status);
-            sb.AppendLine("商品档位（首充双倍，仅首笔已支付订单）：");
-            foreach (var p in Products) sb.AppendLine("  ¥" + p.priceYuan + " → " + p.coins + " 金币  ·  " + p.name);
+            sb.AppendLine("商品档位（一分钱体验包，支付成功固定到账 1000 金币）：");
+            foreach (var p in Products) sb.AppendLine("  ¥" + (p.priceFen / 100f).ToString("0.00") + " → " + p.coins + " 金币  ·  " + p.name);
             sb.AppendLine("已支付订单：" + PaidCount + " 笔，累计发放 " + TotalPaidCoins + " 金币；订单总数：" + orders.Count);
             if (orders.Count > 0)
             {
@@ -183,7 +180,7 @@ namespace Scavenger
                 foreach (var o in orders)
                 {
                     if (n >= 4) break;
-                    sb.AppendLine("  " + o.orderId + " | " + o.productName + " ¥" + o.priceYuan + " | " + o.status + " | +" + o.coins + (o.bonusCoins > 0 ? "+" + o.bonusCoins + "首充" : "") + " 币 | " + o.createdAt);
+                    sb.AppendLine("  " + o.orderId + " | " + o.productName + " ¥" + (o.priceFen / 100f).ToString("0.00") + " | " + o.status + " | +" + o.coins + (o.bonusCoins > 0 ? "+" + o.bonusCoins : "") + " 币 | " + o.createdAt);
                     n++;
                 }
             }

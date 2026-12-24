@@ -5,6 +5,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.Video;
 
 namespace Scavenger
 {
@@ -129,6 +130,10 @@ namespace Scavenger
         public RectTransform fillBar;
         public Button claimButton;
         public Text claimLabel;
+        // 视频广告：RawImage + RenderTexture + VideoPlayer
+        public VideoPlayer videoPlayer;
+        public RawImage videoRaw;
+        public RenderTexture videoRT;
         float elapsed;
         bool ready, finished;
 
@@ -161,10 +166,22 @@ namespace Scavenger
 
         public void OnSkip() { Finish(false); }
 
+        void StopVideo()
+        {
+            try
+            {
+                if (videoPlayer != null) { videoPlayer.Stop(); videoPlayer.targetTexture = null; videoPlayer.clip = null; }
+                if (videoRaw != null) videoRaw.texture = null;
+                if (videoRT != null) { videoRT.Release(); Destroy(videoRT); videoRT = null; }
+            }
+            catch { }
+        }
+
         void Finish(bool completed)
         {
             if (finished) return;
             finished = true;
+            StopVideo();
             var cb = onClosed;
             string msg = format == AdFormat.Rewarded ? (completed ? "奖励已发放" : "已跳过激励视频，不发放奖励") : (completed ? "插屏广告展示完成" : "已跳过插屏广告");
             if (cb != null) cb(new AdResult { format = format, completed = completed, message = msg });

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
+using UnityEngine.Video;
 
 namespace Scavenger
 {
@@ -3454,30 +3455,69 @@ namespace Scavenger
             root.transform.SetParent(settingsRoot.transform, false);
             SetFullStretch(root);
             var dim = root.AddComponent<Image>();
-            dim.color = new Color(0.015f, 0.015f, 0.025f, 0.93f);
+            dim.color = new Color(0.015f, 0.015f, 0.025f, 0.94f);
             dim.raycastTarget = true;
-            const float ow = 680f, oh = 440f;
+            const float ow = 820f, oh = 620f;
             var frame = MakePanel(root, Vector2.zero, new Vector2(ow, oh), new Color(0.23f, 0.13f, 0.07f, 1f));
             frame.GetComponent<Image>().raycastTarget = true;
             var body = MakePanel(frame, Vector2.zero, new Vector2(ow - 14f, oh - 14f), new Color(0.955f, 0.905f, 0.79f, 1f));
             float halfH = (oh - 14f) * 0.5f;
-            var tag = MakeText(body, "模拟广告 · MOCK AD", font(), 16, new Vector2(0f, halfH - 28f), TextAnchor.MiddleCenter);
+            var tag = MakeText(body, "广告视频 · MOCK AD", font(), 16, new Vector2(0f, halfH - 26f), TextAnchor.MiddleCenter);
             tag.color = new Color(0.45f, 0.27f, 0.12f);
             tag.fontStyle = FontStyle.Bold;
-            var adBox = MakePanel(body, new Vector2(0f, 62f), new Vector2(500f, 150f), new Color(0.28f, 0.17f, 0.10f, 1f));
-            var adTitle = MakeText(adBox, format == AdFormat.Rewarded ? "激励视频广告（模拟）\n拾荒射手 · 看视频领金币" : "插屏广告（模拟）\n拾荒射手 · 感谢游玩", font(), 24, Vector2.zero, TextAnchor.MiddleCenter);
-            adTitle.color = new Color(1f, 0.90f, 0.72f);
-            adTitle.horizontalOverflow = HorizontalWrapMode.Wrap;
-            var art = (RectTransform)adTitle.transform; art.anchorMin = Vector2.zero; art.anchorMax = Vector2.one; art.offsetMin = new Vector2(10f, 0f); art.offsetMax = new Vector2(-10f, 0f);
-            var countdown = MakeText(body, "", font(), 17, new Vector2(0f, -36f), TextAnchor.MiddleCenter);
+
+            // ===== 真正的视频播放区：RawImage + RenderTexture + UnityEngine.Video.VideoPlayer =====
+            const float vw = 520f, vh = 293f, vy = 48f;
+            RawImage videoRaw = null; RenderTexture videoRT = null; VideoPlayer videoPlayer = null;
+            var clip = Resources.Load<VideoClip>("Ad/ad_clip");
+            if (clip != null)
+            {
+                var vborder = MakePanel(body, new Vector2(0f, vy), new Vector2(vw + 10f, vh + 10f), new Color(0.23f, 0.13f, 0.07f, 1f));
+                vborder.GetComponent<Image>().raycastTarget = false;
+                videoRT = new RenderTexture(960, 540, 0, RenderTextureFormat.ARGB32);
+                videoRT.name = "AdVideoRenderTexture";
+                videoRT.Create();
+                var rawGo = new GameObject("AdVideoRawImage");
+                rawGo.transform.SetParent(body.transform, false);
+                videoRaw = rawGo.AddComponent<RawImage>();
+                videoRaw.texture = videoRT;
+                videoRaw.raycastTarget = false;
+                var rrt = (RectTransform)rawGo.transform;
+                rrt.anchorMin = new Vector2(0.5f, 0.5f); rrt.anchorMax = new Vector2(0.5f, 0.5f);
+                rrt.pivot = new Vector2(0.5f, 0.5f);
+                rrt.anchoredPosition = new Vector2(0f, vy);
+                rrt.sizeDelta = new Vector2(vw, vh);
+                videoPlayer = root.AddComponent<VideoPlayer>();
+                videoPlayer.playOnAwake = false;
+                videoPlayer.source = VideoSource.VideoClip;
+                videoPlayer.clip = clip;
+                videoPlayer.renderMode = VideoRenderMode.RenderTexture;
+                videoPlayer.targetTexture = videoRT;
+                videoPlayer.isLooping = (format == AdFormat.Rewarded);   // 激励视频循环播放直到 8 秒满/跳过；插屏只播 3 秒
+                videoPlayer.audioOutputMode = VideoAudioOutputMode.None; // 素材无音轨，演示免音频路由
+                videoPlayer.skipOnDrop = true;
+                videoPlayer.Play();
+            }
+            else
+            {
+                // 兜底：万一资源丢失，仍显示原文字广告，不影响发奖流程
+                var adBox = MakePanel(body, new Vector2(0f, vy), new Vector2(vw, vh), new Color(0.28f, 0.17f, 0.10f, 1f));
+                var adTitle = MakeText(adBox, format == AdFormat.Rewarded ? "激励视频广告（模拟）\n拾荒射手 · 看视频领金币" : "插屏广告（模拟）\n拾荒射手 · 感谢游玩", font(), 24, Vector2.zero, TextAnchor.MiddleCenter);
+                adTitle.color = new Color(1f, 0.90f, 0.72f);
+                adTitle.horizontalOverflow = HorizontalWrapMode.Wrap;
+                var art = (RectTransform)adTitle.transform; art.anchorMin = Vector2.zero; art.anchorMax = Vector2.one; art.offsetMin = new Vector2(10f, 0f); art.offsetMax = new Vector2(-10f, 0f);
+            }
+            var caption = MakeText(body, format == AdFormat.Rewarded ? "激励视频广告（模拟）· 拾荒射手 · 看视频领金币" : "插屏广告（模拟）· 拾荒射手 · 感谢游玩", font(), 16, new Vector2(0f, -120f), TextAnchor.MiddleCenter);
+            caption.color = new Color(0.42f, 0.26f, 0.11f);
+            var countdown = MakeText(body, "", font(), 17, new Vector2(0f, -148f), TextAnchor.MiddleCenter);
             countdown.color = new Color(0.24f, 0.13f, 0.06f);
             countdown.fontStyle = FontStyle.Bold;
-            var barBg = MakePanel(body, new Vector2(0f, -66f), new Vector2(480f, 24f), new Color(0.24f, 0.15f, 0.09f, 1f));
+            var barBg = MakePanel(body, new Vector2(0f, -174f), new Vector2(480f, 24f), new Color(0.24f, 0.15f, 0.09f, 1f));
             var fill = MakePanel(body, Vector2.zero, Vector2.zero, new Color(0.96f, 0.60f, 0.24f, 1f));
             var frt = (RectTransform)fill.transform;
             frt.anchorMin = new Vector2(0.5f, 0.5f); frt.anchorMax = new Vector2(0.5f, 0.5f);
             frt.pivot = new Vector2(0f, 0.5f);
-            frt.anchoredPosition = new Vector2(-230f, -66f);
+            frt.anchoredPosition = new Vector2(-230f, -174f);
             frt.sizeDelta = new Vector2(0f, 18f);
             fill.GetComponent<Image>().raycastTarget = false;
             var player = root.AddComponent<MockAdPlayer>();
@@ -3485,6 +3525,9 @@ namespace Scavenger
             player.duration = format == AdFormat.Rewarded ? AdService.RewardedSeconds : AdService.InterstitialSeconds;
             player.countdownText = countdown;
             player.fillBar = frt;
+            player.videoPlayer = videoPlayer;
+            player.videoRaw = videoRaw;
+            player.videoRT = videoRT;
             float by = -oh * 0.5f + 58f;
             var claim = MakeButton(body, Tr("领取奖励 +100", "Claim +100"), font(), new Vector2(-135f, by), new Vector2(250f, 44f), new Color(0.96f, 0.78f, 0.55f, 1f), () => player.OnClaim());
             claim.gameObject.SetActive(false);
@@ -3553,8 +3596,8 @@ namespace Scavenger
             for (int i = 0; i < PaymentService.Products.Count; i++)
             {
                 var p = PaymentService.Products[i];
-                float x = -300f + i * 200f;
-                MakeButton(body, "¥" + p.priceYuan + " / " + p.coins + "币", font(), new Vector2(x, -oh * 0.5f + 174f), new Vector2(180f, 44f), i == 0 ? new Color(0.96f, 0.78f, 0.55f, 1f) : new Color(0.96f, 0.92f, 0.82f, 1f), () => PaymentService.BeginPurchase(p.id));
+                float x = (i - (PaymentService.Products.Count - 1) * 0.5f) * 220f;
+                MakeButton(body, "¥" + (p.priceFen / 100f).ToString("0.00") + " / " + p.coins + "币", font(), new Vector2(x, -oh * 0.5f + 174f), new Vector2(220f, 44f), i == 0 ? new Color(0.96f, 0.78f, 0.55f, 1f) : new Color(0.96f, 0.92f, 0.82f, 1f), () => PaymentService.BeginPurchase(p.id));
             }
             float by = -oh * 0.5f + 62f;
             MakeButton(body, Tr("同步到 PlayFab", "Sync to PlayFab"), font(), new Vector2(-200f, by), new Vector2(240f, 42f), new Color(0.96f, 0.92f, 0.82f, 1f), () => { PlayFabService.FireLoginAndSync(); ShowToast("正在登录/同步 PlayFab…"); });
@@ -3580,8 +3623,8 @@ namespace Scavenger
             title.color = new Color(0.24f, 0.13f, 0.06f); title.fontStyle = FontStyle.Bold;
             var note = MakeText(body, Tr("课程答辩演示：这是模拟支付，不会真实扣款", "Course demo: mock payment, no real charge"), font(), 16, new Vector2(0f, halfH - 78f), TextAnchor.MiddleCenter);
             note.color = new Color(0.50f, 0.25f, 0.09f);
-            string info = "商品：" + order.productName + "    金币：" + order.coins + (order.bonusCoins > 0 ? "（含首充双倍赠送 +" + order.bonusCoins + "）" : "（首充双倍已用过）") +
-                "\n应付金额：¥" + order.priceYuan + "    订单号：" + order.orderId + "    下单时间：" + order.createdAt +
+            string info = "商品：" + order.productName + "    到账金币：" + order.coins + (order.bonusCoins > 0 ? "（含赠送 +" + order.bonusCoins + "）" : "") +
+                "\n应付金额：¥" + (order.priceFen / 100f).ToString("0.00") + "    订单号：" + order.orderId + "    下单时间：" + order.createdAt +
                 "\n支付渠道：" + order.provider + "    云端：PlayFab Title " + PlayFabService.TitleId +
                 "\n请选择模拟支付方式：点击下面任一支付方式即视为支付成功并发放金币";
             var infoText = MakeText(body, info, font(), 17, new Vector2(0f, 30f), TextAnchor.MiddleCenter);

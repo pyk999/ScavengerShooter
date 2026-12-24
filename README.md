@@ -43,8 +43,8 @@ Unity 2D 像素风俯视角/横屏射击肉鸽小游戏：黄昏荒野拾荒者�
 | 框架模块 | ✅ | `Core/Framework.cs`：`GameFlow` 阶段状态机（Boot→Login→MainMenu→CharacterSelect/LevelSelect/Settings/Shop/Battle/Paused/BlessingGate/Result…，14 个真实入口调用 `GameFlow.Enter`，阶段变化发布 `PhaseChangedEvent`）；`EventBus` 泛型强类型 Subscribe/Unsubscribe/Publish（异常隔离）；`ModuleRegistry` 模块清单 + `CoreLog` 最近流程日志；设置页第 8 行「框架信息 → 查看架构」实时面板。设计模式：单例 / 状态机 / 观察者(事件总线) / 对象池 / 工厂 / 策略 |
 | 热更模块 | ✅ | `Core/HotUpdateService.cs`：启动异步检查 GitHub Release `version.json` → 版本对比 → 下载 `hot_x.y.z.zip` → SHA256 校验 → 安全解压到 `persistentDataPath/hot/` → 写 `HotVersion`；`V4()/LoginSprite()` 优先读热更目录 PNG 覆盖背景、缺失回退 Resources；设置页右上「热更新」面板显示版本/状态/更新源/已覆盖文件，可手动检查（**内容热更**，代码仍在 Assembly-CSharp.dll，代码热更需 HybridCLR 或整包） |
 | 游戏发布 | ✅ | 已上传 GitHub Public 仓库 https://github.com/pyk999/ScavengerShooter 与 Release v1.0.1（Windows x64 zip）；GitHub Actions 工作流 `.github/workflows/build.yml`（需 Secrets 配 `UNITY_LICENSE`） |
-| 广告功能 | ✅（模拟） | `Core/AdService.cs`：`IAdProvider` + `MockAdProvider`；Banner 占位、插屏 3 秒自动关闭、激励视频 8 秒倒计时领 +100 金币；跳过不发奖；每日 5 次上限并跨天重置；统计持久化；设置页右上「广告福利」面板（本地模拟，无真实广告网络/收益） |
-| 支付功能 | ✅（PlayFab + 模拟收银台） | `Core/PaymentService.cs`：`IPaymentProvider` + `MockPaymentProvider` 模拟收银台（微信/支付宝模拟按钮，不真实扣款），4 档商品 ¥6/30/68/128 → 100/600/1500/3000 金币，首充双倍，取消不发奖；订单 `orders.json` 原子写；`PlayFabService` 调真实 Title **111A80** Client API（LoginWithCustomID / UpdateUserData）登录并同步 profile + orders 到云端；设置页右上「充值商店」面板 |
+| 广告功能 | ✅（模拟） | `Core/AdService.cs`：`IAdProvider` + `MockAdProvider`；**视频广告** `Resources/Ad/ad_clip.mp4`（CC0 素材 flower.mp4，5 秒循环）用 `UnityEngine.Video.VideoPlayer` + RenderTexture + RawImage 在广告层真实播放（`Core/AdService.cs` MockAdPlayer 管理播放/销毁）；Banner 占位、插屏 3 秒自动关闭、激励视频 8 秒倒计时后可领 +100 金币；跳过不发奖；每日 5 次上限并跨天重置；统计持久化；设置页右上「广告福利」面板 |
+| 支付功能 | ⚠️（模拟收银台 + PlayFab 云订单） | `Core/PaymentService.cs`：`IPaymentProvider` + `MockPaymentProvider` 模拟收银台（微信/支付宝模拟按钮，不真实扣款）；**一分钱体验包 ¥0.01 → +1000 金币**（固定 1000，无首充双倍），¥0.01 显示与订单 `priceFen=1`；取消不发奖；订单 `orders.json` 原子写；`PlayFabService` 调真实 Title **111A80** Client API（LoginWithCustomID / UpdateUserData）登录并同步 profile + orders 到云端；**真实收款尚未接入：需支付宝/微信商户参数 + 服务端回调**；设置页右上「充值商店」面板 |
 
 ## 分辨率与窗口
 设置页「分辨率」下拉框：**全屏**（原生）或窗口模式 1920×1080 / 1600×900 / 1366×768 / 1280×720 / 1024×768 / 960×540。窗口模式会真正改变窗口大小并居中；选择保存在 PlayerPrefs（`SetRes`），下次启动自动应用。
@@ -65,4 +65,6 @@ Unity 2D 像素风俯视角/横屏射击肉鸽小游戏：黄昏荒野拾荒者�
 - GitHub Actions：`.github/workflows/build.yml`（push tag `v*` 触发，需在仓库 Secrets 配置 `UNITY_LICENSE`，具体见 GameCI 文档）。
 
 ## 发布
+
+> 广告视频素材：MDN Interactive Examples 的 `flower.mp4`（CC0 许可，约 1.1 MB，5 秒），仅作模拟广告位演示。
 本地发布包：`拾荒射手_Windows_x64_v1.0.zip`。上传到 GitHub Releases / itch.io 等任意平台即可下载游玩。
