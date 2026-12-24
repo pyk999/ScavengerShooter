@@ -218,20 +218,39 @@ namespace Scavenger
             float atkMult = stats.atkMult * stats.CurseAtkMult();
             float critChance = stats.critChance + stats.CurseBonusCrit();
             int pierce = stats.pierce + stats.CurseBonusPierce();
-            float spread = 18f;
             string arrowKey = ArrowSpriteKey();
             // 祝福效果标记（与外观解耦：同时持有多个稀有祝福时，每个效果都必须生效）
             bool explosive = stats.GetLevel("explosive") > 0;
             bool slowHit = stats.GetLevel("slow_time") > 0;
             int echoLv = stats.GetLevel("arrow_echo");                          // 箭之回响：概率追击
             float sizeMult = 1f + 0.15f * stats.GetLevel("big_arrow");          // 箭矢扩大：体积 +15%/层
-            // 朝着目标的方向（任意角度）开火；多重箭在瞄准方向两侧展开
-            Vector2 toTarget = (Vector2)target.transform.position - (Vector2)transform.position;
-            float aimAngle = Mathf.Atan2(toTarget.y, toTarget.x) * Mathf.Rad2Deg - 90f;   // 精灵朝上（+Y）为 0°
+            // ===== 多重箭：不再 ±18° 扇形散开（会从猎物两侧漏过）=====
+            // 1) 按距离选多个目标（不够则循环锁定同一只）2) 每支箭出生即对准自己的目标 3) 飞行中持续朝目标转向修正
+            System.Collections.Generic.List<Enemy> multiTargets = null;
+            if (multi > 1)
+            {
+                multiTargets = new System.Collections.Generic.List<Enemy>();
+                foreach (var e in Game.Instance.activeEnemies)
+                {
+                    if (e == null || !e.gameObject.activeSelf || e.hp <= 0f || e.ghost) continue;
+                    Vector2 dd = (Vector2)e.transform.position - (Vector2)transform.position;
+                    if (dd.sqrMagnitude <= stats.fireRange * stats.fireRange) multiTargets.Add(e);
+                }
+                multiTargets.Sort((x, y) =>
+                {
+                    float dx = ((Vector2)x.transform.position - (Vector2)transform.position).sqrMagnitude;
+                    float dy = ((Vector2)y.transform.position - (Vector2)transform.position).sqrMagnitude;
+                    return dx.CompareTo(dy);
+                });
+            }
             for (int i = 0; i < multi; i++)
             {
-                float angle = aimAngle + (i - (multi - 1) * 0.5f) * spread;
-                Vector2 dir = Quaternion.Euler(0, 0, angle) * Vector2.up;
+                Enemy arrowTarget = target;
+                if (multiTargets != null && multiTargets.Count > 0) arrowTarget = multiTargets[i % multiTargets.Count];
+                Vector2 aimPoint = arrowTarget != null ? (Vector2)arrowTarget.transform.position : (Vector2)target.transform.position;
+                Vector2 toTarget = aimPoint - (Vector2)transform.position;
+                float aimAngle = Mathf.Atan2(toTarget.y, toTarget.x) * Mathf.Rad2Deg - 90f;   // 精灵朝上（+Y）为 0°
+                Vector2 dir = Quaternion.Euler(0, 0, aimAngle) * Vector2.up;
                 Vector3 spawnPos = transform.position + (Vector3)(dir * 32f);
                 bool crit = Random.value < critChance;
                 float dmg = stats.Damage * atkMult * (crit ? stats.critMult : 1f);
@@ -244,8 +263,9 @@ namespace Scavenger
                 }
                 else
                 {
+                    // 多重箭 / 回响：把锁定的敌人传给箭矢做弹道追踪（主机权威命中）；单发箭也传目标只作轻微追踪
                     Game.Instance.SpawnArrow(spawnPos, dir, dmg, pierce, crit, steal, playerId, stats.arrowRange, arrowKey,
-                        explosive, slowHit, echoLv, sizeMult);
+                        explosive, slowHit, echoLv, sizeMult, arrowTarget);
                     if (Game.Instance.net != null && Game.Instance.net.connected && Game.Instance.net.partnerJoined)
                         Game.Instance.net.SendArrow(spawnPos, dir, dmg, pierce, crit, playerId);
                 }

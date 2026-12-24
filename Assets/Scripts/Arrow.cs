@@ -21,6 +21,8 @@ namespace Scavenger
         public bool explosive;    // 爆裂箭：命中范围爆炸
         public bool slowHit;      // 时光减缓：命中减速
         public int echoLevel;     // 箭之回响：命中时按层数概率追加追踪箭（0 = 无）
+        public Enemy homingTarget;  // 多重箭/回响追踪：飞行中持续朝锁定目标修正方向（不切割、纯弹道追踪）
+        public float homingTurnRate = 720f;
 
         readonly HashSet<int> hitSet = new HashSet<int>();
         SpriteRenderer sr;
@@ -34,8 +36,9 @@ namespace Scavenger
         }
 
         public void Launch(Vector2 pos, Vector2 dir, float speed, float dmg, int pierce, bool crit, float steal, int owner, float range = 0f, string arrowKey = null,
-            bool explosive = false, bool slowHit = false, int echoLv = 0, float sizeMult = 1f)
+            bool explosive = false, bool slowHit = false, int echoLv = 0, float sizeMult = 1f, Enemy homingTarget = null)
         {
+            this.homingTarget = homingTarget;
             transform.position = pos;
             velocity = dir * speed;
             damage = dmg;
@@ -72,6 +75,20 @@ namespace Scavenger
 
         void Update()
         {
+            // ---- 多重箭/追踪箭：锁定目标后每帧向目标方向修正（MoveTowardsAngle），不再从两根箭的空隙漏过 ----
+            if (homingTarget != null && (!homingTarget.gameObject.activeSelf || homingTarget.hp <= 0f)) homingTarget = null;
+            if (homingTarget != null && velocity.sqrMagnitude > 1f)
+            {
+                Vector2 toT = (Vector2)homingTarget.transform.position - (Vector2)transform.position;
+                if (toT.sqrMagnitude > 1f)
+                {
+                    float cur = Mathf.Atan2(velocity.y, velocity.x) * Mathf.Rad2Deg;
+                    float want = Mathf.Atan2(toT.y, toT.x) * Mathf.Rad2Deg;
+                    float next = Mathf.MoveTowardsAngle(cur, want, homingTurnRate * Time.deltaTime);
+                    velocity = Quaternion.Euler(0f, 0f, next - cur) * velocity;
+                    transform.rotation = Quaternion.Euler(0f, 0f, next - 90f);   // 箭矢贴图朝上，对齐弹道
+                }
+            }
             Vector3 p = transform.position;
             p += (Vector3)velocity * Time.deltaTime;
             transform.position = p;
@@ -100,6 +117,7 @@ namespace Scavenger
             var enemy = other.GetComponent<Enemy>();
             if (enemy == null || enemy.ghost || hitSet.Contains(enemy.GetInstanceID())) return;   // 客机镜像怪不参与本地命中
             hitSet.Add(enemy.GetInstanceID());
+            if (enemy == homingTarget) homingTarget = null;   // 命中后若还有穿透次数，剩余飞行不再绕圈追同一目标
 
             Vector2 hitPos = transform.position;
             enemy.TakeHit(damage, isCrit, ownerId, lifeSteal, out bool died);
@@ -168,7 +186,7 @@ namespace Scavenger
             }
             if (best == null) return;
             Vector2 dir = ((Vector2)best.transform.position - from).normalized;
-            g.SpawnArrow(from, dir, damage * 0.6f, 0, false, lifeSteal, ownerId, 420f, arrowKey, false, slowHit, 0, 1f);
+            g.SpawnArrow(from, dir, damage * 0.6f, 0, false, lifeSteal, ownerId, 420f, arrowKey, false, slowHit, 0, 1f, best);
         }
     }
 }

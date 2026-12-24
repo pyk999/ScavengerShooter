@@ -590,10 +590,10 @@ namespace Scavenger
 
         // ---- 对象生成 ----
         public void SpawnArrow(Vector2 pos, Vector2 dir, float dmg, int pierce, bool crit, float steal, int owner, float range, string arrowKey = null,
-            bool explosive = false, bool slowHit = false, int echoLv = 0, float sizeMult = 1f)
+            bool explosive = false, bool slowHit = false, int echoLv = 0, float sizeMult = 1f, Enemy homingTarget = null)
         {
             var a = poolArrows.Get();
-            a.Launch(pos, dir, GameConfig.ArrowSpeed, dmg, pierce, crit, steal, owner, range, arrowKey, explosive, slowHit, echoLv, sizeMult);
+            a.Launch(pos, dir, GameConfig.ArrowSpeed, dmg, pierce, crit, steal, owner, range, arrowKey, explosive, slowHit, echoLv, sizeMult, homingTarget);
         }
 
         public void SpawnEnemy(EnemyType t, Vector2 pos, int wave)
