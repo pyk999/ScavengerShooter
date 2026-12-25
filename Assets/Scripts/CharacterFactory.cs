@@ -481,6 +481,16 @@ namespace Scavenger
                 // 精英怪「雾鬃巨狼」（第 1 关第 5 波 mini_01_wolf）：单张立绘 + 网格蒙皮动作（不切割），肘/膝/头/下颌/耳/鬃毛/尾都有权重
                 if (type == EnemyType.MiniBoss && level == 1 && (((wave - 1) % GameConfig.WavesPerLevel) / 5) % 3 == 0)
                     body.gameObject.AddComponent<EliteWolfMeshAnimator>();
+                // 第 5 关三只精英：火山甲壳虫王 / 熔岩炎将 / 熔岩小鬼王 → 网格蒙皮（爪/肘/腿/头/带道具一起动，不切图）
+                if (type == EnemyType.MiniBoss && level == GameConfig.LevelCount)
+                {
+                    int m5 = (((wave - 1) % GameConfig.WavesPerLevel) / 5) % 3;
+                    if (m5 >= 0 && m5 <= 2)
+                    {
+                        var l5 = body.gameObject.AddComponent<Level5EliteMeshAnimator>();
+                        l5.kind = m5;
+                    }
+                }
             }
 
             rig.torso = NewNode(go, "torso", new Vector3(0, 6, 0));
