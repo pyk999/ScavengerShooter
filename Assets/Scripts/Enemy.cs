@@ -49,6 +49,8 @@ namespace Scavenger
         // Boss 统一调整：血量 ×3，下落（追击）速度 ×0.5
         public const float BossHpMult = 3f;
         public const float BossSpeedMult = 0.6f;
+        // 全局怪物移动速度倍率（2026-12-25：玩家反馈怪物太慢，所有小怪/精英/Boss 追击统一 ×1.5）
+        public const float MonsterSpeedBoost = 1.5f;
         // 本轮数值调整：小怪血量 ×1.5；Boss / 精英小 Boss 血量再 ×2
         public const float MinionHpMult = 1.5f;
         public const float EliteHpMult = 2f;
@@ -329,7 +331,7 @@ namespace Scavenger
             if (target == null) { rb.velocity = Vector2.zero; return; }
 
             Vector2 dir = (target.position - transform.position).normalized;
-            float sp = speed * SpeedMul;
+            float sp = speed * SpeedMul * MonsterSpeedBoost;
             // 时光减缓（文档 5.1）：全体敌人移速 −10%/层
             if (Game.Instance.localPlayer != null && Game.Instance.localPlayer.stats != null)
                 sp *= Game.Instance.localPlayer.stats.EnemySpeedMult;
