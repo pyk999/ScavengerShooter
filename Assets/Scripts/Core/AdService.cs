@@ -40,8 +40,8 @@ namespace Scavenger
     public static class AdService
     {
         public const int RewardCoins = 100;
-        public const float RewardedSeconds = 8f;
-        public const float InterstitialSeconds = 3f;
+        public const float RewardedSeconds = 15f;
+        public const float InterstitialSeconds = 6f;
         public const int DailyRewardLimit = 5;
         public static IAdProvider Provider = new MockAdProvider();
 
@@ -111,16 +111,16 @@ namespace Scavenger
         {
             return "广告供应商：" + Provider.Name +
                 "\n广告 SDK 接口：IAdProvider（IsReady / Show） → MockAdProvider；换真实 SDK 只需替换 AdService.Provider" +
-                "\n广告位：Banner（模拟横幅） · Interstitial（插屏 3 秒） · RewardedVideo（激励视频 8 秒）" +
+                "\n广告位：Banner（模拟横幅） · Interstitial（插屏 " + InterstitialSeconds + " 秒） · RewardedVideo（激励视频 " + RewardedSeconds + " 秒）" +
                 "\n统计：激励视频成功 " + RewardedCount + " 次 · 插屏展示 " + InterstitialCount + " 次 · Banner " + BannerCount + " 次 · 累计发放 " + CoinsGiven + " 金币" +
                 "\n今日激励视频：" + DailyCount + " / " + DailyRewardLimit + " 次（每天 0 点重置）" +
-                "\n规则：激励视频看完 8 秒后点「领取奖励」+100 金币；中途跳过不发奖；插屏展示 3 秒自动关闭；" +
+                "\n规则：激励视频看完 " + RewardedSeconds + " 秒后点「领取奖励」+100 金币；中途跳过不发奖；插屏展示 " + InterstitialSeconds + " 秒自动关闭；" +
                 "\nBanner 每次打开广告面板记一次模拟曝光。" +
                 "\n说明：本地模拟广告，无真实广告网络与收益；展示、倒计时、回调、奖励发放、次数记录全部真实执行。";
         }
     }
 
-    // 模拟广告播放器（8 秒倒计时 / 3 秒插屏自动结束）
+    // 模拟广告播放器（15 秒激励视频倒计时 / 6 秒插屏自动结束）
     public class MockAdPlayer : MonoBehaviour
     {
         public AdFormat format;
@@ -128,6 +128,7 @@ namespace Scavenger
         public Action<AdResult> onClosed;
         public Text countdownText;
         public RectTransform fillBar;
+        public float fillBarWidth = 460f;
         public Button claimButton;
         public Text claimLabel;
         // 视频广告：RawImage + RenderTexture + VideoPlayer
@@ -142,11 +143,11 @@ namespace Scavenger
             if (finished) return;
             elapsed += Time.unscaledDeltaTime;
             float k = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, duration));
-            if (fillBar != null) fillBar.sizeDelta = new Vector2(460f * k, 18f);
+            if (fillBar != null) fillBar.sizeDelta = new Vector2(fillBarWidth * k, 18f);
             if (!ready)
             {
                 float left = Mathf.Max(0f, duration - elapsed);
-                if (countdownText != null) countdownText.text = format == AdFormat.Rewarded ? ("广告播放中… 看完后领取奖励（剩余 " + Mathf.CeilToInt(left) + " 秒）") : ("插屏广告展示中… " + Mathf.CeilToInt(left) + " 秒后自动关闭");
+                if (countdownText != null) countdownText.text = format == AdFormat.Rewarded ? ("广告播放中… 看完可领 +" + AdService.RewardCoins + " 金币（剩余 " + Mathf.CeilToInt(left) + " 秒）") : ("品牌插屏广告展示中… " + Mathf.CeilToInt(left) + " 秒后自动关闭");
                 if (left <= 0f)
                 {
                     ready = true;

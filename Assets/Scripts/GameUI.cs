@@ -3455,24 +3455,32 @@ namespace Scavenger
             root.transform.SetParent(settingsRoot.transform, false);
             SetFullStretch(root);
             var dim = root.AddComponent<Image>();
-            dim.color = new Color(0.015f, 0.015f, 0.025f, 0.94f);
+            dim.color = new Color(0.008f, 0.008f, 0.014f, 0.975f);
             dim.raycastTarget = true;
-            const float ow = 820f, oh = 620f;
+
+            const float ow = 980f, oh = 760f;
             var frame = MakePanel(root, Vector2.zero, new Vector2(ow, oh), new Color(0.23f, 0.13f, 0.07f, 1f));
             frame.GetComponent<Image>().raycastTarget = true;
-            var body = MakePanel(frame, Vector2.zero, new Vector2(ow - 14f, oh - 14f), new Color(0.955f, 0.905f, 0.79f, 1f));
-            float halfH = (oh - 14f) * 0.5f;
-            var tag = MakeText(body, "广告视频 · MOCK AD", font(), 16, new Vector2(0f, halfH - 26f), TextAnchor.MiddleCenter);
-            tag.color = new Color(0.45f, 0.27f, 0.12f);
-            tag.fontStyle = FontStyle.Bold;
+            var body = MakePanel(frame, Vector2.zero, new Vector2(ow - 16f, oh - 16f), new Color(0.955f, 0.905f, 0.79f, 1f));
+            float halfH = (oh - 16f) * 0.5f, halfW = (ow - 16f) * 0.5f;
+            Color dark = new Color(0.24f, 0.13f, 0.06f), muted = new Color(0.42f, 0.26f, 0.11f), cream = new Color(1f, 0.94f, 0.80f), orange = new Color(0.96f, 0.58f, 0.24f);
 
-            // ===== 真正的视频播放区：RawImage + RenderTexture + UnityEngine.Video.VideoPlayer =====
-            const float vw = 520f, vh = 293f, vy = 48f;
+            // ---------- 广告头部：AD 标签 + 品牌标题 + 赞助标记 ----------
+            var badge = MakePanel(body, new Vector2(-halfW + 66f, halfH - 32f), new Vector2(86f, 30f), orange);
+            var badgeText = MakeText(badge, "广告 AD", font(), 15, Vector2.zero, TextAnchor.MiddleCenter);
+            badgeText.color = new Color(1f, 0.97f, 0.88f); badgeText.fontStyle = FontStyle.Bold;
+            var topic = MakeText(body, format == AdFormat.Rewarded ? "SINTEL · 官方预告片 · 激励视频" : "SINTEL · 官方预告片 · 品牌插屏", font(), 24, new Vector2(0f, halfH - 32f), TextAnchor.MiddleCenter);
+            topic.color = dark; topic.fontStyle = FontStyle.Bold;
+            var sponsor = MakeText(body, "赞助内容 · Sponsored", font(), 14, new Vector2(halfW - 105f, halfH - 32f), TextAnchor.MiddleCenter);
+            sponsor.color = muted;
+
+            // ---------- 视频画面 ----------
+            const float vw = 620f, vh = 349f, vy = 62f;
             RawImage videoRaw = null; RenderTexture videoRT = null; VideoPlayer videoPlayer = null;
             var clip = Resources.Load<VideoClip>("Ad/ad_clip");
             if (clip != null)
             {
-                var vborder = MakePanel(body, new Vector2(0f, vy), new Vector2(vw + 10f, vh + 10f), new Color(0.23f, 0.13f, 0.07f, 1f));
+                var vborder = MakePanel(body, new Vector2(0f, vy), new Vector2(vw + 12f, vh + 12f), new Color(0.23f, 0.13f, 0.07f, 1f));
                 vborder.GetComponent<Image>().raycastTarget = false;
                 videoRT = new RenderTexture(960, 540, 0, RenderTextureFormat.ARGB32);
                 videoRT.name = "AdVideoRenderTexture";
@@ -3480,58 +3488,68 @@ namespace Scavenger
                 var rawGo = new GameObject("AdVideoRawImage");
                 rawGo.transform.SetParent(body.transform, false);
                 videoRaw = rawGo.AddComponent<RawImage>();
-                videoRaw.texture = videoRT;
-                videoRaw.raycastTarget = false;
+                videoRaw.texture = videoRT; videoRaw.raycastTarget = false;
                 var rrt = (RectTransform)rawGo.transform;
-                rrt.anchorMin = new Vector2(0.5f, 0.5f); rrt.anchorMax = new Vector2(0.5f, 0.5f);
-                rrt.pivot = new Vector2(0.5f, 0.5f);
-                rrt.anchoredPosition = new Vector2(0f, vy);
-                rrt.sizeDelta = new Vector2(vw, vh);
+                rrt.anchorMin = new Vector2(0.5f, 0.5f); rrt.anchorMax = new Vector2(0.5f, 0.5f); rrt.pivot = new Vector2(0.5f, 0.5f);
+                rrt.anchoredPosition = new Vector2(0f, vy); rrt.sizeDelta = new Vector2(vw, vh);
                 videoPlayer = root.AddComponent<VideoPlayer>();
-                videoPlayer.playOnAwake = false;
-                videoPlayer.source = VideoSource.VideoClip;
-                videoPlayer.clip = clip;
-                videoPlayer.renderMode = VideoRenderMode.RenderTexture;
-                videoPlayer.targetTexture = videoRT;
-                videoPlayer.isLooping = (format == AdFormat.Rewarded);   // 激励视频循环播放直到 8 秒满/跳过；插屏只播 3 秒
-                videoPlayer.audioOutputMode = VideoAudioOutputMode.None; // 素材无音轨，演示免音频路由
+                videoPlayer.playOnAwake = false; videoPlayer.source = VideoSource.VideoClip; videoPlayer.clip = clip;
+                videoPlayer.renderMode = VideoRenderMode.RenderTexture; videoPlayer.targetTexture = videoRT;
+                videoPlayer.isLooping = (format == AdFormat.Rewarded);   // 激励视频循环到 15 秒满/跳过；插屏只播 6 秒
+                videoPlayer.audioOutputMode = VideoAudioOutputMode.None;
                 videoPlayer.skipOnDrop = true;
                 videoPlayer.Play();
             }
             else
             {
-                // 兜底：万一资源丢失，仍显示原文字广告，不影响发奖流程
                 var adBox = MakePanel(body, new Vector2(0f, vy), new Vector2(vw, vh), new Color(0.28f, 0.17f, 0.10f, 1f));
-                var adTitle = MakeText(adBox, format == AdFormat.Rewarded ? "激励视频广告（模拟）\n拾荒射手 · 看视频领金币" : "插屏广告（模拟）\n拾荒射手 · 感谢游玩", font(), 24, Vector2.zero, TextAnchor.MiddleCenter);
-                adTitle.color = new Color(1f, 0.90f, 0.72f);
-                adTitle.horizontalOverflow = HorizontalWrapMode.Wrap;
+                var adTitle = MakeText(adBox, format == AdFormat.Rewarded ? "激励视频广告\n拾荒射手 · 看视频领金币" : "插屏广告\n拾荒射手 · 感谢游玩", font(), 24, Vector2.zero, TextAnchor.MiddleCenter);
+                adTitle.color = new Color(1f, 0.90f, 0.72f); adTitle.horizontalOverflow = HorizontalWrapMode.Wrap;
                 var art = (RectTransform)adTitle.transform; art.anchorMin = Vector2.zero; art.anchorMax = Vector2.one; art.offsetMin = new Vector2(10f, 0f); art.offsetMax = new Vector2(-10f, 0f);
             }
-            var caption = MakeText(body, format == AdFormat.Rewarded ? "激励视频广告（模拟）· 拾荒射手 · 看视频领金币" : "插屏广告（模拟）· 拾荒射手 · 感谢游玩", font(), 16, new Vector2(0f, -120f), TextAnchor.MiddleCenter);
-            caption.color = new Color(0.42f, 0.26f, 0.11f);
-            var countdown = MakeText(body, "", font(), 17, new Vector2(0f, -148f), TextAnchor.MiddleCenter);
-            countdown.color = new Color(0.24f, 0.13f, 0.06f);
-            countdown.fontStyle = FontStyle.Bold;
-            var barBg = MakePanel(body, new Vector2(0f, -174f), new Vector2(480f, 24f), new Color(0.24f, 0.15f, 0.09f, 1f));
-            var fill = MakePanel(body, Vector2.zero, Vector2.zero, new Color(0.96f, 0.60f, 0.24f, 1f));
+
+            // 视频左上角“广告”角标
+            var vidBadge = MakePanel(body, new Vector2(-vw * 0.5f + 44f, vy + vh * 0.5f - 25f), new Vector2(68f, 28f), new Color(0.76f, 0.34f, 0.12f, 0.96f));
+            vidBadge.GetComponent<Image>().raycastTarget = false;
+            var vidBadgeText = MakeText(vidBadge, "广告", font(), 14, Vector2.zero, TextAnchor.MiddleCenter);
+            vidBadgeText.color = new Color(1f, 0.95f, 0.82f); vidBadgeText.fontStyle = FontStyle.Bold;
+
+            // 视频内嵌下方品牌条：广告主/片名 + 行动按钮
+            float stripY = vy - vh * 0.5f + 30f;
+            var strip = MakePanel(body, new Vector2(0f, stripY), new Vector2(vw, 52f), new Color(0.04f, 0.035f, 0.03f, 0.84f));
+            strip.GetComponent<Image>().raycastTarget = false;
+            var promoText = MakeText(strip, "《Sintel》· 少女与龙的奇幻冒险", font(), 20, new Vector2(-100f, 0f), TextAnchor.MiddleCenter);
+            promoText.color = cream; promoText.fontStyle = FontStyle.Bold; promoText.raycastTarget = false;
+            { var rt = (RectTransform)promoText.transform; rt.sizeDelta = new Vector2(360f, 44f); }
+            var cta = MakeButton(strip, "了解更多", font(), new Vector2(232f, 0f), new Vector2(150f, 38f), new Color(0.96f, 0.78f, 0.55f, 1f), () => ShowToast("广告演示：Sintel 预告片由 Blender Foundation 以 CC-BY 3.0 发布"));
+            { var rt = (RectTransform)cta.transform; rt.sizeDelta = new Vector2(150f, 38f); }
+
+            // ---------- 品牌信息 + 进度 + 状态 ----------
+            var headline = MakeText(body, "《Sintel》官方预告片 · Blender 开源动画电影", font(), 23, new Vector2(0f, -142f), TextAnchor.MiddleCenter);
+            headline.color = dark; headline.fontStyle = FontStyle.Bold;
+            var subline = MakeText(body, "少女与龙的山海之旅 · 广告素材仅作课程演示（CC-BY 3.0 Blender Foundation）", font(), 14, new Vector2(0f, -168f), TextAnchor.MiddleCenter);
+            subline.color = muted;
+
+            var barBg = MakePanel(body, new Vector2(0f, -200f), new Vector2(660f, 24f), new Color(0.24f, 0.15f, 0.09f, 1f));
+            barBg.GetComponent<Image>().raycastTarget = false;
+            var fill = MakePanel(body, Vector2.zero, Vector2.zero, orange);
             var frt = (RectTransform)fill.transform;
-            frt.anchorMin = new Vector2(0.5f, 0.5f); frt.anchorMax = new Vector2(0.5f, 0.5f);
-            frt.pivot = new Vector2(0f, 0.5f);
-            frt.anchoredPosition = new Vector2(-230f, -174f);
-            frt.sizeDelta = new Vector2(0f, 18f);
+            frt.anchorMin = new Vector2(0.5f, 0.5f); frt.anchorMax = new Vector2(0.5f, 0.5f); frt.pivot = new Vector2(0f, 0.5f);
+            frt.anchoredPosition = new Vector2(-330f, -200f); frt.sizeDelta = new Vector2(0f, 18f);
             fill.GetComponent<Image>().raycastTarget = false;
+            var countdown = MakeText(body, "", font(), 18, new Vector2(0f, -232f), TextAnchor.MiddleCenter);
+            countdown.color = dark; countdown.fontStyle = FontStyle.Bold;
+
             var player = root.AddComponent<MockAdPlayer>();
             player.format = format;
             player.duration = format == AdFormat.Rewarded ? AdService.RewardedSeconds : AdService.InterstitialSeconds;
             player.countdownText = countdown;
-            player.fillBar = frt;
-            player.videoPlayer = videoPlayer;
-            player.videoRaw = videoRaw;
-            player.videoRT = videoRT;
-            float by = -oh * 0.5f + 58f;
+            player.fillBar = frt; player.fillBarWidth = 660f;
+            player.videoPlayer = videoPlayer; player.videoRaw = videoRaw; player.videoRT = videoRT;
+            float by = -oh * 0.5f + 80f;
             var claim = MakeButton(body, Tr("领取奖励 +100", "Claim +100"), font(), new Vector2(-135f, by), new Vector2(250f, 44f), new Color(0.96f, 0.78f, 0.55f, 1f), () => player.OnClaim());
             claim.gameObject.SetActive(false);
-            var skip = MakeButton(body, Tr("跳过", "Skip"), font(), new Vector2(145f, by), new Vector2(170f, 44f), new Color(0.96f, 0.92f, 0.82f, 1f), () => player.OnSkip());
+            var skip = MakeButton(body, Tr("跳过广告", "Skip Ad"), font(), new Vector2(145f, by), new Vector2(180f, 44f), new Color(0.96f, 0.92f, 0.82f, 1f), () => player.OnSkip());
             player.claimButton = claim;
             player.claimLabel = claim.GetComponentInChildren<Text>();
             player.onClosed = raw =>
