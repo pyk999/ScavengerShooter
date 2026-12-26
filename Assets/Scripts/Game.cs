@@ -377,8 +377,13 @@ namespace Scavenger
                     {
                         p.stats.ApplyCurse(choice);
                         Notify("「" + p.displayName + "」选择了：" + choice.name);
+                        PlayPickStatusFx(p, true);
                     }
-                    else GainBlessing(p, choice);
+                    else
+                    {
+                        GainBlessing(p, choice);
+                        PlayPickStatusFx(p, false);
+                    }
                 }
             }
         }
@@ -424,6 +429,28 @@ namespace Scavenger
             if (GameUI.Instance != null) GameUI.Instance.ShowBlessReplace(nd, p.stats);
         }
 
+        // 祝福/诅咒选择后的专属像素特效：金色光环+星屑 / 紫黑诅咒环+烟雾+粒子和轻震屏
+        void PlayPickStatusFx(Player p, bool curse)
+        {
+            if (p == null || fx == null) return;
+            Vector2 c = (Vector2)p.transform.position;
+            if (curse)
+            {
+                fx.SpawnBurst("fx_curse_ring", c, 0.45f, 2.2f, 0.55f, true);
+                fx.SpawnBurst("fx_curse_smoke", c + new Vector2(0f, 6f), 0.6f, 1.6f, 0.8f, false);
+                fx.SpawnBurst("fx_shadow_wisp", c + new Vector2(0f, 22f), 0.45f, 1.2f, 0.6f, true);
+                SpawnParticles(c, new Color(0.72f, 0.32f, 0.90f, 1f), 14);
+                Shake(4f);
+            }
+            else
+            {
+                fx.SpawnBurst("fx_bless_ring", c, 0.35f, 2.3f, 0.62f, true);
+                fx.SpawnBurst("fx_bless_spark", c + new Vector2(0f, 12f), 0.45f, 1.8f, 0.75f, true);
+                fx.SpawnBurst("fx_crit_burst", c, 0.5f, 1.6f, 0.45f, true);
+                SpawnParticles(c, new Color(1f, 0.86f, 0.42f, 1f), 16);
+            }
+        }
+
         // ================= 统一的「获得祝福」入口 =================
         //  · 已有同种祝福        → 叠加一层（层数可一直叠）
         //  · 不同种类 < 8 种     → 直接获得
@@ -464,6 +491,7 @@ namespace Scavenger
             var oldDef = BlessingLibrary.Get(oldId);
             s.blessings.Remove(oldId);
             s.AddBlessing(pendingBlessDef);
+            PlayPickStatusFx(pendingBlessPlayer, false);
             Notify("「" + pendingBlessPlayer.displayName + "」用 " + pendingBlessDef.name + " 替换了 " + (oldDef != null ? oldDef.name : oldId));
             FinishBlessingReplace(true);
         }

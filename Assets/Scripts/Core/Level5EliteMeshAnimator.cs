@@ -175,12 +175,13 @@ namespace Scavenger
             for (int i = 0; i < nl; i++)
             {
                 var L = limbs[i];
-                upper[i] = L.baseUpper + Mathf.Sin(gp + L.phase) * L.upperAmp * m;
-                lower[i] = L.baseLower + Mathf.Sin(gp + L.phase - 0.8f) * L.lowerAmp * m;
-                if (atk > 0f && L.attackBoost) { upper[i] -= atk * L.upperAmp * 1.0f; lower[i] -= atk * L.lowerAmp * 1.0f; }
+                // 温和幅度（×0.62）：腿/爪在平面里摆动，身体不会被拉得夸张
+                upper[i] = L.baseUpper + Mathf.Sin(gp + L.phase) * L.upperAmp * 0.62f * m;
+                lower[i] = L.baseLower + Mathf.Sin(gp + L.phase - 0.8f) * L.lowerAmp * 0.62f * m;
+                if (atk > 0f && L.attackBoost) { upper[i] -= atk * L.upperAmp * 0.56f; lower[i] -= atk * L.lowerAmp * 0.56f; }
                 kneeCur[i] = Rot(L.K, L.S, upper[i]);
             }
-            float headAngle = hasHead ? (Mathf.Sin(gp * 0.5f + 0.4f) * headAmp * m + (moving ? 0f : Mathf.Sin(t * 1.4f) * headAmp * 0.45f) - atk * 5f) : 0f;
+            float headAngle = hasHead ? (Mathf.Sin(gp * 0.5f + 0.4f) * headAmp * 0.72f * m + (moving ? 0f : Mathf.Sin(t * 1.4f) * headAmp * 0.35f) - atk * 3.5f) : 0f;
 
             int n = src.Length;
             for (int k = 0; k < n; k++)
@@ -191,7 +192,9 @@ namespace Scavenger
                 {
                     var L = limbs[i];
                     float d = Mathf.Min(DistSeg(x, y, L.S, L.K), DistSeg(x, y, L.K, L.P));
-                    float g = Mathf.Exp(-(d * d) / (2f * L.sigma * L.sigma));
+                    // 四肢收紧权重（0.72×sigma），翼保留足够权重；结果：爪/腿转动更干净，不拖拽躯干
+                    float sig = L.gateByY ? L.sigma * 0.72f : L.sigma;
+                    float g = Mathf.Exp(-(d * d) / (2f * sig * sig));
                     if (L.gateByY) g *= S01(L.S.y - 9f, L.S.y + 2f, y);
                     float wProp = L.hasProp ? RectMask(x, y, L.prop) : 0f;
                     float wLeg = g;
@@ -224,7 +227,7 @@ namespace Scavenger
                     var W = waves[wi];
                     float w = S01(W.x0 - 6f, W.x0 + 6f, x) * (1f - S01(W.x1 - 6f, W.x1 + 6f, x)) * S01(W.y0 - 6f, W.y0 + 6f, y) * (1f - S01(W.y1 - 6f, W.y1 + 6f, y));
                     if (w < 0.001f) continue;
-                    disp += new Vector2(Mathf.Sin(t * W.speed + x * 0.14f + W.phase) * W.ax, Mathf.Sin(t * W.speed * 1.13f + x * 0.11f + y * 0.05f + W.phase) * W.ay) * w;
+                    disp += new Vector2(Mathf.Sin(t * W.speed + x * 0.14f + W.phase) * W.ax * 0.7f, Mathf.Sin(t * W.speed * 1.13f + x * 0.11f + y * 0.05f + W.phase) * W.ay * 0.7f) * w;
                 }
 
                 float inv = 1f / Mathf.Max(1f, wsum);

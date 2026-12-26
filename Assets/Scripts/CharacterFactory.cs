@@ -344,10 +344,11 @@ namespace Scavenger
         // 每角色锚点 = 101×96 原立绘的「上背」像素坐标（左上原点），不是头/颈；scale 为翼面缩放
         static readonly Dictionary<string, Vector3> wingAnchors = new Dictionary<string, Vector3>
         {
-            { "lan",  new Vector3(42f, 43f, 0.52f) },   // 岚：肩胛背上，翼根被躯干/披风遮住
-            { "mei",  new Vector3(45f, 43f, 0.54f) },   // 梅：长发/斗篷后的上背
-            { "yan",  new Vector3(46f, 41f, 0.52f) },   // 砚：重甲背甲正中，略高
-            { "ying", new Vector3(46f, 41f, 0.54f) },   // 影：紫色披风后背上
+            // x 固定为 50.5 = 立绘中线（脊柱）；左右翼严格以背部中线对称展开，不再偏到一侧
+            { "lan",  new Vector3(50.5f, 43f, 0.52f) },   // 岚
+            { "mei",  new Vector3(50.5f, 43f, 0.54f) },   // 梅
+            { "yan",  new Vector3(50.5f, 41f, 0.52f) },   // 砚
+            { "ying", new Vector3(50.5f, 41f, 0.54f) },   // 影
         };
 
         static Sprite LoadWingSprite(string path, Vector2 pivotNorm)
@@ -379,7 +380,7 @@ namespace Scavenger
             var lWing = LoadWingSprite("Sprites/wings/wingL_full", new Vector2((w - baseX) / w, 1f - baseY / h));
             if (rWing == null || lWing == null) return;
             Vector3 anchor;
-            if (!wingAnchors.TryGetValue(key, out anchor)) anchor = new Vector3(42f, 43f, 0.52f);
+            if (!wingAnchors.TryGetValue(key, out anchor)) anchor = new Vector3(50.5f, 43f, 0.52f);
 
             var root = new GameObject("Wings");
             root.transform.SetParent(body, false);

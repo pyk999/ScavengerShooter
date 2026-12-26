@@ -38,6 +38,7 @@ namespace Scavenger
         float trailSpawnTimer;            // 梅 · 烈焰冲刺：沿路留火的撒点计时
         float facedX = 1f;                // 最近一次瞄准的朝向（没有方向输入时技能沿这个方向放）
         public bool SkillReady { get { return skillCd <= 0f; } }
+        float statusFxTimer;             // 身上的祝福/诅咒持续粒子计时
 
         void Awake()
         {
@@ -92,6 +93,7 @@ namespace Scavenger
             // 再生祝福：持续回血
             float regen = stats.GetLevel("regen") * 1f; // 再生：每层每秒 1 HP（上限3层）
             if (regen > 0f && stats.hp > 0f) stats.Heal(regen * Time.deltaTime);
+            UpdateStatusAuraFx();
 
             if (respawnInvuln > 0f) respawnInvuln -= Time.deltaTime;
             if (skillCd > 0f) skillCd -= Time.deltaTime;
@@ -210,6 +212,22 @@ namespace Scavenger
                 if (dist < best) { best = dist; found = e; }
             }
             return (found != null && best <= stats.fireRange) ? found : null;
+        }
+
+        // 身上携带的祝福/诅咒：持续小粒子（有诅咒→紫黑烟；只有祝福→金色星屑），让状态看得见
+        void UpdateStatusAuraFx()
+        {
+            var g = Game.Instance;
+            if (g == null || g.fx == null || stats == null) return;
+            bool cursed = stats.curses != null && stats.curses.Count > 0;
+            bool blessed = stats.OwnedBlessingKinds() > 0;
+            if (!cursed && !blessed) { statusFxTimer = 0f; return; }
+            statusFxTimer -= Time.deltaTime;
+            if (statusFxTimer > 0f) return;
+            statusFxTimer = cursed ? 0.62f : 0.95f;
+            Vector2 pos = (Vector2)transform.position + new Vector2(UnityEngine.Random.Range(-18f, 18f), UnityEngine.Random.Range(-8f, 16f));
+            if (cursed) g.fx.SpawnBurst("fx_shadow_wisp", pos, 0.22f, 0.62f, 0.8f, false);
+            else g.fx.SpawnBurst("fx_bless_spark", pos + new Vector2(0f, 8f), 0.16f, 0.5f, 0.7f, true);
         }
 
         void Fire(Enemy target)

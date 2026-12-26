@@ -145,20 +145,21 @@ namespace Scavenger
             if (rig != null && rig.attackTimer > 0f) atk = Mathf.Sin(Mathf.Clamp01(rig.attackTimer / 0.24f) * Mathf.PI);
             if (legs.Count < 4) return;
             // 四肢相位错开：对角步态；肘/膝独立屈伸
-            legs[0].upper = Mathf.Sin(gp) * 16f * m;
-            legs[0].lower = (Mathf.Sin(gp - 1.1f) * 20f - 6f) * m;
-            legs[1].upper = -Mathf.Sin(gp) * 15f * m;
-            legs[1].lower = (Mathf.Sin(gp - 1.0f) * 19f + 4f) * m;
-            legs[2].upper = -Mathf.Sin(gp) * 14f * m;
-            legs[2].lower = (Mathf.Sin(gp + 0.8f) * 18f + 2f) * m;
-            legs[3].upper = Mathf.Sin(gp) * 14f * m;
-            legs[3].lower = (Mathf.Sin(gp - 0.6f) * 18f - 2f) * m;
+            // 简化版：更小角度、更紧权重 → 腿像腿一样在平面内摆动，不再把躯干/鬃毛拉得变形
+            legs[0].upper = Mathf.Sin(gp) * 10f * m;
+            legs[0].lower = (Mathf.Sin(gp - 1.1f) * 13f - 3f) * m;
+            legs[1].upper = -Mathf.Sin(gp) * 9.5f * m;
+            legs[1].lower = (Mathf.Sin(gp - 1.0f) * 12f + 2f) * m;
+            legs[2].upper = -Mathf.Sin(gp) * 9f * m;
+            legs[2].lower = (Mathf.Sin(gp + 0.8f) * 12f + 1f) * m;
+            legs[3].upper = Mathf.Sin(gp) * 9f * m;
+            legs[3].lower = (Mathf.Sin(gp - 0.6f) * 12f - 1f) * m;
             if (atk > 0f && atk > atkCapPrev) { /* 扑咬：前腿同步前探 */ }
-            legs[0].upper -= atk * 10f; legs[0].lower -= atk * 10f;
-            legs[1].upper -= atk * 8f; legs[1].lower -= atk * 7f;
-            headAngle = Mathf.Sin(gp * 0.5f) * 3.2f * m + (moving ? 0f : Mathf.Sin(t * 1.3f) * 1.4f) - atk * 5f;
-            jawAngle = 1.6f + 1.0f * Mathf.Sin(t * 2.6f) + atk * 11f;
-            tailAngle = Mathf.Sin(gp * 0.65f) * 10f * m + Mathf.Sin(t * 1.7f) * 4f;
+            legs[0].upper -= atk * 6f; legs[0].lower -= atk * 6f;
+            legs[1].upper -= atk * 5f; legs[1].lower -= atk * 5f;
+            headAngle = Mathf.Sin(gp * 0.5f) * 2.2f * m + (moving ? 0f : Mathf.Sin(t * 1.3f) * 1.0f) - atk * 4f;
+            jawAngle = 1.4f + 0.7f * Mathf.Sin(t * 2.6f) + atk * 8f;
+            tailAngle = Mathf.Sin(gp * 0.65f) * 6f * m + Mathf.Sin(t * 1.7f) * 3f;
 
             // 预计算每条腿的上/下段当前枢轴
             Vector2[] kneeCur = new Vector2[4];
@@ -182,7 +183,8 @@ namespace Scavenger
                     var L = legs[i];
                     float dU = DistSeg(x, y, L.S, L.K), dL = DistSeg(x, y, L.K, L.P);
                     float d = Mathf.Min(dU, dL);
-                    float g = Mathf.Exp(-(d * d) / (2f * L.sigma * L.sigma));
+                    float sig = L.sigma * 0.72f;   // 收紧权重：腿/爪更接近刚性平面摆动
+                    float g = Mathf.Exp(-(d * d) / (2f * sig * sig));
                     float gate = S01(L.S.y - 9f, L.S.y + 2f, y);
                     float wLeg = g * gate;
                     if (wLeg < 0.0005f) continue;
@@ -216,7 +218,7 @@ namespace Scavenger
 
                     // 细节 1：耳朵/头顶绒毛随奔跑抖动（水平+垂直小位移）
                     float earMask = wHeadBase * (1f - S01(24f, 38f, y));
-                    disp += new Vector2(Mathf.Sin(t * 8.3f + 0.8f) * 1.3f, Mathf.Sin(t * 6.7f) * 1.0f) * earMask;
+                    disp += new Vector2(Mathf.Sin(t * 8.3f + 0.8f) * 0.8f, Mathf.Sin(t * 6.7f) * 0.6f) * earMask;
                 }
 
                 // 细节 2：颈背鬃毛/鬃毛尖随风与步伐波动
@@ -224,7 +226,7 @@ namespace Scavenger
                 if (fluff > 0.001f)
                 {
                     float wave = Mathf.Sin(t * 3.8f + x * 0.16f + y * 0.1f);
-                    disp += new Vector2(wave * 0.9f, Mathf.Cos(t * 3.1f + x * 0.12f) * 1.1f) * fluff;
+                    disp += new Vector2(wave * 0.55f, Mathf.Cos(t * 3.1f + x * 0.12f) * 0.6f) * fluff;
                 }
 
                 float inv = 1f / Mathf.Max(1f, wsum);
