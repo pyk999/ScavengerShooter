@@ -344,11 +344,12 @@ namespace Scavenger
         // 每角色锚点 = 101×96 原立绘的「上背」像素坐标（左上原点），不是头/颈；scale 为翼面缩放
         static readonly Dictionary<string, Vector3> wingAnchors = new Dictionary<string, Vector3>
         {
-            // x 固定为 50.5 = 立绘中线（脊柱）；左右翼严格以背部中线对称展开，不再偏到一侧
-            { "lan",  new Vector3(50.5f, 43f, 0.52f) },   // 岚
-            { "mei",  new Vector3(50.5f, 43f, 0.54f) },   // 梅
-            { "yan",  new Vector3(50.5f, 41f, 0.52f) },   // 砚
-            { "ying", new Vector3(50.5f, 41f, 0.54f) },   // 影
+            // x = 左翼根所在上背左侧像素；右翼根 = 101 - x（关于脊柱中线 50.5 对称）
+            // 两只翅膀各自独立挂在背部左右两侧肩胛，翼根不再共用中心点
+            { "lan",  new Vector3(43.0f, 43f, 0.52f) },   // 岚：左 43 / 右 58
+            { "mei",  new Vector3(43.0f, 43f, 0.54f) },   // 梅：左 43 / 右 58
+            { "yan",  new Vector3(42.0f, 41f, 0.52f) },   // 砚：左 42 / 右 59
+            { "ying", new Vector3(42.5f, 41f, 0.54f) },   // 影：左 42.5 / 右 58.5
         };
 
         static Sprite LoadWingSprite(string path, Vector2 pivotNorm)
@@ -380,22 +381,29 @@ namespace Scavenger
             var lWing = LoadWingSprite("Sprites/wings/wingL_full", new Vector2((w - baseX) / w, 1f - baseY / h));
             if (rWing == null || lWing == null) return;
             Vector3 anchor;
-            if (!wingAnchors.TryGetValue(key, out anchor)) anchor = new Vector3(50.5f, 43f, 0.52f);
+            if (!wingAnchors.TryGetValue(key, out anchor)) anchor = new Vector3(43f, 43f, 0.52f);
 
+            // 两只翅膀分别挂在背部左右两侧（左翼根 leftX / 右翼根 rightX = 101 - leftX），
+            // roots 只作为显隐总开关；各翼根是 body 的固定子节点，不随飞行/招手/移动改位置。
             var root = new GameObject("Wings");
             root.transform.SetParent(body, false);
-            root.transform.localPosition = new Vector3(anchor.x - 50.5f, 48f - anchor.y, 0f);
+            root.transform.localPosition = Vector3.zero;
             root.transform.localRotation = Quaternion.identity;
+            float leftX = anchor.x, rightX = 101f - leftX, ay = anchor.y, sc = anchor.z;
 
-            var jR = new GameObject("J_wingR0").transform;
-            jR.SetParent(root.transform, false); jR.localPosition = Vector3.zero; jR.localRotation = Quaternion.identity;
             var jL = new GameObject("J_wingL0").transform;
-            jL.SetParent(root.transform, false); jL.localPosition = Vector3.zero; jL.localRotation = Quaternion.identity;
+            jL.SetParent(root.transform, false);
+            jL.localPosition = new Vector3(leftX - 50.5f, 48f - ay, 0f);
+            jL.localRotation = Quaternion.identity;
+            var jR = new GameObject("J_wingR0").transform;
+            jR.SetParent(root.transform, false);
+            jR.localPosition = new Vector3(rightX - 50.5f, 48f - ay, 0f);
+            jR.localRotation = Quaternion.identity;
 
-            // body 的 localScale.x 会横向压缩翼宽（约 0.738），这里在翼面节点补偿，让 128×96 原比例显示
+            // body 的 localScale.x 会横向压缩翼宽（约 0.738），在翼面节点补偿，让 128×96 原比例显示
             float compX = 1f / Mathf.Max(0.0001f, body.localScale.x);
-            AddWingSprite(jR, rWing, new Vector3(compX * anchor.z, anchor.z, 1f), 2);
-            AddWingSprite(jL, lWing, new Vector3(compX * anchor.z, anchor.z, 1f), 2);
+            AddWingSprite(jL, lWing, new Vector3(compX * sc, sc, 1f), 2);
+            AddWingSprite(jR, rWing, new Vector3(compX * sc, sc, 1f), 2);
 
             rig.wingsRoot = root; rig.wR0 = jR; rig.wL0 = jL; rig.wR1 = null; rig.wL1 = null;
             root.SetActive(false);

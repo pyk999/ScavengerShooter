@@ -456,7 +456,8 @@ namespace Scavenger
             {
                 wingPhase += dt * (WingFlying ? 11f : 3.0f);
                 float fs = Mathf.Sin(wingPhase);
-                float amp = WingFlying ? 32f : 10f;
+                // 翼根固定在左右上背不动；只做小幅对称扇动（不再大幅摆动让翅膀看起来“跑位”）
+                float amp = WingFlying ? 20f : 8f;
                 SetPartZ(wR0,  fs * amp);                  SetPartZ(wL0, -fs * amp);
                 SetPartZ(wR1,  Mathf.Sin(wingPhase - 0.9f) * amp * 1.15f);
                 SetPartZ(wL1, -Mathf.Sin(wingPhase - 0.9f) * amp * 1.15f);
