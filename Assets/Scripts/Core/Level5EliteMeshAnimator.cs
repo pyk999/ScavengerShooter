@@ -192,10 +192,15 @@ namespace Scavenger
                 {
                     var L = limbs[i];
                     float d = Mathf.Min(DistSeg(x, y, L.S, L.K), DistSeg(x, y, L.K, L.P));
-                    // 四肢收紧权重（0.72×sigma），翼保留足够权重；结果：爪/腿转动更干净，不拖拽躯干
-                    float sig = L.gateByY ? L.sigma * 0.72f : L.sigma;
-                    float g = Mathf.Exp(-(d * d) / (2f * sig * sig));
-                    if (L.gateByY) g *= S01(L.S.y - 9f, L.S.y + 2f, y);
+                    // 【修复轮廓不动】对四肢/爪用「平顶权重」：从关节轴到外轮廓距离在 inner 内权重=1，
+                    // 保证腿/爪/最外侧描边整块做平面摆动；旧的高斯衰减让外轮廓权重几乎为0→内部飘、轮廓不动。
+                    float g;
+                    if (L.gateByY)
+                    {
+                        float Rout = L.sigma * 2.3f;
+                        g = (1f - S01(Rout * 0.66f, Rout, d)) * S01(L.S.y - 9f, L.S.y + 2f, y);
+                    }
+                    else g = Mathf.Exp(-(d * d) / (2f * L.sigma * L.sigma));   // 翅膀保持平滑衰减
                     float wProp = L.hasProp ? RectMask(x, y, L.prop) : 0f;
                     float wLeg = g;
                     if (wLeg + wProp < 0.0008f) continue;

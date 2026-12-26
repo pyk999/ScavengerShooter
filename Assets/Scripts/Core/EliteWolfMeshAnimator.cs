@@ -183,10 +183,12 @@ namespace Scavenger
                     var L = legs[i];
                     float dU = DistSeg(x, y, L.S, L.K), dL = DistSeg(x, y, L.K, L.P);
                     float d = Mathf.Min(dU, dL);
-                    float sig = L.sigma * 0.72f;   // 收紧权重：腿/爪更接近刚性平面摆动
-                    float g = Mathf.Exp(-(d * d) / (2f * sig * sig));
+                    // 【修复轮廓不动】用「平顶权重」：整条腿（含最外侧描边/爪尖）到关节轴距离在 inner 内权重=1，整体一起转；
+                    // 旧的高斯权重在腿外轮廓衰减太多 → 内部像素动、外轮廓不动，看起来像爪子轮廓裹着在飘。
+                    float Rout = L.sigma * 2.3f;             // 覆盖整条腿+轮廓的半径
+                    float plate = 1f - S01(Rout * 0.66f, Rout, d);
                     float gate = S01(L.S.y - 9f, L.S.y + 2f, y);
-                    float wLeg = g * gate;
+                    float wLeg = plate * gate;
                     if (wLeg < 0.0005f) continue;
                     float tLow = S01(L.K.y - 4f, L.K.y + 4f, y);
                     // 对远侧斜腿：用沿 X 的进度辅助，肘附近更平滑
