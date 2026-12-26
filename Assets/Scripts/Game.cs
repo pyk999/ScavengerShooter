@@ -321,6 +321,7 @@ namespace Scavenger
                 sfx.Play(sfx.gate);
                 gateTimer = 0f;
                 if (GameUI.Instance != null) GameUI.Instance.ShowGate();
+                SendGateToClient();
             }
             else
             {
@@ -370,6 +371,33 @@ namespace Scavenger
         public void ChooseBlessing(int index)
         {
             if (!gate.active) return;
+            // 客机：把自己的选择发给主机，等主机回发双方结果（本机保持冻结）
+            if (mode == GameMode.Client)
+            {
+                if (index != 0 && index != 1) return;
+                var c0 = index == 0 ? gate.left : gate.right;
+                if (c0 == null) return;
+                if (net != null) net.SendGatePick(index);
+                gate.Close();
+                if (GameUI.Instance != null) GameUI.Instance.HideGate();
+                running = false; paused = false; Time.timeScale = 0f;
+                Notify("已选择「" + c0.name + "」，等待队友选择…");
+                return;
+            }
+            // 主机在线：先记下自己的选择，等客机也选完后由 CompleteOnlineGate 一并结算
+            if (mode == GameMode.Host && onlineGate && net != null && net.connected && net.partnerJoined)
+            {
+                if (index != 0 && index != 1) return;
+                if (gateHostPick >= 0) return;
+                var c1 = index == 0 ? gate.left : gate.right;
+                if (c1 == null) return;
+                gateHostPick = index;
+                if (GameUI.Instance != null) GameUI.Instance.HideGate();
+                running = false; Time.timeScale = 0f;
+                if (gateGuestPick >= 0) CompleteOnlineGate();
+                else Notify("已选择「" + c1.name + "」，等待队友选择…");
+                return;
+            }
             var choice = index == 0 ? gate.left : gate.right;
             gate.Close();
             running = true;
@@ -425,6 +453,7 @@ namespace Scavenger
         public void GateReplace()
         {
             if (gate == null || !gate.active) return;
+            if (mode == GameMode.Client) return;   // 客机使用主机的祝福门选项，不单独重roll/替换
             if (pendingBlessDef != null) return;
             var p = localPlayer;
             if (p == null || p.stats == null || !p.stats.Alive) return;
@@ -579,11 +608,15 @@ namespace Scavenger
         public const int GateReplaceChances = 3;
         public int gateReplaceLeft;
         bool gateReplaceFromGate;   // 当前替换界面是否由祝福门的「替换已有祝福」按钮打开
+        // ===== 联机同步祝福门（双人各自选择，两个都选完才继续）=====
+        bool onlineGate;
+        int gateHostPick = -1, gateGuestPick = -1;
 
         // 祝福重roll（文档 6.2）：25 金币刷新本次祝福门两个选项，每个祝福门限 1 次
         public void RerollGate()
         {
             if (gate == null || !gate.active) return;
+            if (mode == GameMode.Client) return;   // 联机时重roll由主机统一执行并广播给客机
             if (gateRerollUsed) { Notify("本次祝福门已刷新过一次"); return; }
             if (localPlayer == null || localPlayer.stats == null) return;
             if (localPlayer.stats.coins < GateRerollCost) { Notify("金币不足（刷新需 25 金币）"); return; }
@@ -592,6 +625,7 @@ namespace Scavenger
             gate.Open(rng, localPlayer.stats);
             if (sfx != null) sfx.Play(sfx.buy);   // 花金币重 roll 也算一次购买
             if (GameUI.Instance != null) GameUI.Instance.ShowGate();
+            SendGateToClient();
             Notify("祝福已刷新（-25 金币）");
         }
         public void TriggerMilestoneBlessing()
@@ -603,6 +637,7 @@ namespace Scavenger
             Time.timeScale = 0f;
             sfx.Play(sfx.gate);
             if (GameUI.Instance != null) GameUI.Instance.ShowGate();
+            SendGateToClient();
         }
 
         public Transform FindNearestPlayer(Vector2 pos, out Player p)
@@ -871,17 +906,104 @@ namespace Scavenger
 
         public void TogglePause()
         {
-            paused = !paused;
+            if (over) return;
+            bool nv = !paused;
+            ApplyPauseState(nv);
+            // 联机暂停/继续：通知另一端一起冻结或恢复
+            if (net != null && net.connected && (mode == GameMode.Host || mode == GameMode.Client)) net.SendPause(nv);
+        }
+
+        // 联机收到对方暂停/继续：只在本机应用状态，不再回发
+        public void ApplyRemotePause(bool p)
+        {
+            if (over) return;
+            if (paused == p && running == !p && Time.timeScale == (p ? 0f : 1f)) return;
+            ApplyPauseState(p);
+        }
+
+        void ApplyPauseState(bool p)
+        {
+            paused = p;
             GameFlow.Enter(paused ? GamePhase.Paused : GamePhase.Battle, "TogglePause");
-            running = !paused; // 暂停时停止战斗逻辑（Enemy.Update 检查 running）
+            running = !paused; // 暂停时停止战斗逻辑
             Time.timeScale = paused ? 0f : 1f;
             Notify(paused ? "已暂停" : "继续");
-            // 打开/关闭暂停弹窗
             if (GameUI.Instance != null)
             {
                 if (paused) GameUI.Instance.ShowPause();
                 else GameUI.Instance.HidePause();
             }
+        }
+
+        // ================= 联机祝福门同步 =================
+        void SendGateToClient()
+        {
+            if (mode != GameMode.Host || net == null || !net.connected || !net.partnerJoined) return;
+            if (gate == null || !gate.active || gate.left == null || gate.right == null) return;
+            onlineGate = true; gateHostPick = -1; gateGuestPick = -1;
+            net.SendGate(gate.left.id, gate.right.id, gateIsMilestone);
+        }
+
+        // 客机：收到主机广播的祝福门 → 显示同样的两张卷轴，自己选择
+        public void OnRemoteGate(string leftId, string rightId, bool milestone)
+        {
+            if (mode != GameMode.Client) return;
+            var l = BlessingLibrary.Get(leftId); var r = BlessingLibrary.Get(rightId);
+            if (l == null || r == null) return;
+            gate.left = l; gate.right = r; gate.active = true; gateIsMilestone = milestone; gateRerollUsed = false;
+            running = false; paused = false; Time.timeScale = 0f;
+            if (GameUI.Instance != null) GameUI.Instance.ShowGate();
+            if (sfx != null) sfx.Play(sfx.gate);
+        }
+
+        // 主机：收到客机的选择；两人都选完才结算
+        public void OnRemoteGatePick(int index)
+        {
+            if (mode != GameMode.Host || !onlineGate || index < 0 || index > 1) return;
+            gateGuestPick = index;
+            if (gateHostPick >= 0) CompleteOnlineGate();
+            else Notify("队友已选好，等你选择祝福…");
+        }
+
+        void CompleteOnlineGate()
+        {
+            if (mode != GameMode.Host || !onlineGate || gate == null || !gate.active) return;
+            if (gateHostPick < 0 || gateGuestPick < 0) return;
+            var hostChoice = gateHostPick == 0 ? gate.left : gate.right;
+            var guestChoice = gateGuestPick == 0 ? gate.left : gate.right;
+            if (hostChoice == null || guestChoice == null) return;
+            onlineGate = false; gate.Close();
+            running = true; Time.timeScale = 1f;
+            if (GameUI.Instance != null) GameUI.Instance.HideGate();
+            var p0 = players.Count > 0 ? players[0] : null;
+            var p1 = players.Count > 1 ? players[1] : null;
+            ApplyOnlineGateChoice(p0, hostChoice);
+            ApplyOnlineGateChoice(p1, guestChoice);
+            if (net != null) net.SendGateApply(hostChoice.id, guestChoice.id);
+            Notify("双方已选择：「" + hostChoice.name + "」/「" + guestChoice.name + "」");
+            AdvanceAfterGateChoice();
+        }
+
+        void ApplyOnlineGateChoice(Player p, BlessingDef b)
+        {
+            if (p == null || p.stats == null || b == null) return;
+            if (b.isCurse) p.stats.ApplyCurse(b); else p.stats.AddBlessing(b);
+            PlayPickStatusFx(p, b.isCurse);
+        }
+
+        // 客机：收到主机下发的双方最终选择 → 应用到本地/镜像玩家并恢复战斗
+        public void OnRemoteGateApply(string hostId, string guestId)
+        {
+            if (mode != GameMode.Client) return;
+            var hb = BlessingLibrary.Get(hostId); var gb = BlessingLibrary.Get(guestId);
+            var p0 = players.Count > 0 ? players[0] : null;
+            var p1 = players.Count > 1 ? players[1] : null;
+            ApplyOnlineGateChoice(p0, hb);
+            ApplyOnlineGateChoice(p1, gb);
+            if (gate != null) gate.Close();
+            if (GameUI.Instance != null) GameUI.Instance.HideGate();
+            running = true; paused = false; Time.timeScale = 1f;
+            Notify("祝福已生效：" + (gb != null ? gb.name : "?") + (gb != null && gb.isCurse ? "（诅咒）" : ""));
         }
 
         public void ResignToMenu()

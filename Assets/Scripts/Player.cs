@@ -39,6 +39,8 @@ namespace Scavenger
         float facedX = 1f;                // 最近一次瞄准的朝向（没有方向输入时技能沿这个方向放）
         public bool SkillReady { get { return skillCd <= 0f; } }
         float statusFxTimer;             // 身上的祝福/诅咒持续粒子计时
+        bool downedVisualApplied;
+        float downedFxTimer;
 
         void Awake()
         {
@@ -72,6 +74,7 @@ namespace Scavenger
         {
             if (!Game.Instance || !Game.Instance.running) return;
             if (!stats.Alive) { HandleDowned(); return; }
+            if (downedVisualApplied) RestoreDownedVisual();
 
             stats.TickCurses(Time.deltaTime);
             stats.TickConsumables(Time.deltaTime);
@@ -440,9 +443,55 @@ namespace Scavenger
             return p;
         }
 
+        // 倒地表现：整体侧倒 + 压低 + 压扁，配血花/冲击环/暗影烟；被救起（stats.Alive 恢复）后自动还原
         void HandleDowned()
         {
             rb.velocity = Vector2.zero;
+            float dir = facedX >= 0f ? -1f : 1f;
+            if (!downedVisualApplied)
+            {
+                downedVisualApplied = true;
+                downedFxTimer = 0f;
+                if (rig != null)
+                {
+                    rig.transform.localRotation = Quaternion.Euler(0f, 0f, dir * 78f);
+                    rig.transform.localPosition = new Vector3(0f, -26f, 0f);
+                    rig.transform.localScale = new Vector3(1.04f, 0.84f, 1f);
+                }
+                var g = Game.Instance;
+                if (g != null && g.fx != null)
+                {
+                    Vector3 c = transform.position;
+                    g.fx.SpawnBurst("fx_blood_splash", c + new Vector3(0f, -10f, 0f), 0.5f, 1.3f, 0.45f, false);
+                    g.fx.SpawnBurst("fx_shockwave", c, 0.35f, 1.2f, 0.4f, true);
+                    g.fx.SpawnHitFlash("fx_monster_hit", c, 0.12f);
+                    g.SpawnParticles(c, new Color(0.78f, 0.22f, 0.2f, 1f), 10);
+                }
+            }
+            if (rig != null)
+                rig.transform.localRotation = Quaternion.Euler(0f, 0f, dir * (78f + Mathf.Sin(Time.unscaledTime * 2.1f) * 2.2f));
+            downedFxTimer -= Time.unscaledDeltaTime;
+            if (downedFxTimer <= 0f)
+            {
+                downedFxTimer = 1.05f;
+                var g = Game.Instance;
+                if (g != null && g.fx != null)
+                    g.fx.SpawnBurst("fx_shadow_wisp", (Vector2)transform.position + new Vector2(0f, -22f), 0.3f, 0.72f, 0.9f, false);
+            }
+        }
+
+        void RestoreDownedVisual()
+        {
+            downedVisualApplied = false;
+            if (rig != null)
+            {
+                rig.transform.localRotation = Quaternion.identity;
+                rig.transform.localPosition = Vector3.zero;
+                rig.transform.localScale = Vector3.one;
+            }
+            var g = Game.Instance;
+            if (g != null && g.fx != null)
+                g.fx.SpawnBurst("fx_bless_spark", (Vector2)transform.position + new Vector2(0f, 8f), 0.35f, 1.25f, 0.6f, true);
         }
 
         // ===== 精英小 Boss 的状态效果 =====

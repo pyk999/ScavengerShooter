@@ -435,6 +435,31 @@ namespace Scavenger
             Send("{\"type\":\"ev\",\"k\":\"" + k + "\"}");
         }
 
+        // 联机暂停/继续（任一方都可发起，双方同步冻结）
+        public void SendPause(bool paused)
+        {
+            if (!connected) return;
+            Send("{\"type\":\"pause\",\"v\":" + (paused ? 1 : 0) + "}");
+        }
+        // 主机 → 客机：同步祝福门的两个选项（id + 是否里程碑门）
+        public void SendGate(string l, string r, bool milestone)
+        {
+            if (!isHost || !connected) return;
+            Send("{\"type\":\"gate\",\"l\":\"" + l + "\",\"r\":\"" + r + "\",\"m\":" + (milestone ? 1 : 0) + "}");
+        }
+        // 客机 → 主机：我选了哪一个（0=左 1=右）
+        public void SendGatePick(int index)
+        {
+            if (isHost || !connected) return;
+            Send("{\"type\":\"gatepick\",\"i\":" + index + "}");
+        }
+        // 主机 → 客机：双方的选择都已确定，下发各自获得的祝福/诅咒
+        public void SendGateApply(string hostBlessingId, string guestBlessingId)
+        {
+            if (!isHost || !connected) return;
+            Send("{\"type\":\"gateapply\",\"h\":\"" + hostBlessingId + "\",\"c\":\"" + guestBlessingId + "\"}");
+        }
+
         // 兼容旧调用（拾取由主机统一结算，不再需要单独通知）
         public void SendPickup(int playerId, string dropType) { }
 
@@ -496,6 +521,20 @@ namespace Scavenger
                     break;
                 case "ev":
                     if (!isHost && Game.Instance != null) Game.Instance.OnHostEvent(d.ContainsKey("k") ? d["k"] as string : "");
+                    break;
+                case "pause":
+                    if (Game.Instance != null) Game.Instance.ApplyRemotePause(ToL(d.ContainsKey("v") ? d["v"] : 0) != 0);
+                    break;
+                case "gate":
+                    if (!isHost && Game.Instance != null)
+                        Game.Instance.OnRemoteGate(d["l"] as string, d["r"] as string, ToL(d.ContainsKey("m") ? d["m"] : 0) != 0);
+                    break;
+                case "gatepick":
+                    if (isHost && Game.Instance != null) Game.Instance.OnRemoteGatePick((int)ToL(d.ContainsKey("i") ? d["i"] : -1));
+                    break;
+                case "gateapply":
+                    if (!isHost && Game.Instance != null)
+                        Game.Instance.OnRemoteGateApply(d["h"] as string, d["c"] as string);
                     break;
             }
         }

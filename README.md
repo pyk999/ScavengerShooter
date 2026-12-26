@@ -77,3 +77,9 @@ Unity 2D 像素风俯视角/横屏射击肉鸽小游戏：黄昏荒野拾荒者�
 - 联机打击反馈：客机只读镜像怪在快照中掉血时，本机补播受击闪白 + 火花（主机权威扣血不变）。
 - 跨电脑账号：注册/登录后自动把普通账号（随机盐+SHA256哈希，不含明文）备份到 PlayFab UserData 的私有键 `scavAccountV1`；另一台电脑在本机找不到账号时自动走 PlayFab 查回并验证密码后导入本机 users.json（同一账号同时用于支付/订单云同步）。管理员/游客不备份。
 - 梅：走路摆动/前倾/呼吸更大，拉弓后手深拉 50°、前臂 44°、沉膝与后坐强化，待机手腕轻摆，并新增身边常燃的小火苗/火星（`fx_flame_puff`）；其余角色动作不变。
+
+## 2026-12-26 深夜补充：联机协作体验
+- 暂停同步：任一方按 Esc / 暂停按钮，通过 pause 消息同步冻结/恢复另一端（Game.TogglePause → ApplyPauseState，远端 ApplyRemotePause）；暂停弹窗两侧都会出现。
+- 祝福门双人选择：主机开门时广播两个选项（gate 消息：左/右 id + 是否里程碑门）；客机显示同一扇门并自己选，选择发 gatepick 给主机；主机等两人都选完（CompleteOnlineGate）后应用双方各自的祝福/诅咒（AddBlessing/ApplyCurse + 对应祝福金色/诅咒紫色特效），并下发 gateapply 给客机同步结算、恢复 running/timeScale。客机不能单独重roll/替换（由主机统一执行；主机重roll 后会重新广播选项）。
+- 倒地表现：Player.HandleDowned 非空——角色整体侧倒 78°、下沉 26、压扁 0.84，配血花 fx_blood_splash、冲击环 fx_shockwave、受击爆点、红色粒子，倒地期间每 1.05 秒飘暗影烟并轻微晃动；被救起 stats.Alive=true 后 RestoreDownedVisual 自动还原并出金色星屑。
+- 具体联机实机仍需两台电脑/双实例按 README 的局域网步骤验证（本环境无法真开两台）。
