@@ -23,6 +23,7 @@ namespace Scavenger
         public bool isHost;
         public bool connected;        // TCP 已就绪（主机 = 正在监听；客机 = 已连上主机）
         public bool partnerJoined;    // 握手完成：两人都就位，可以开战
+        public int remoteCharacterId = -1;   // 对方在握手时选的 CharacterId（-1=未知）
         public string roomCode = "";
         public string status = "";    // 等待页显示的状态文字
         public string lastError = "";
@@ -88,6 +89,7 @@ namespace Scavenger
             runningFlag = true;
             connected = true;
             partnerJoined = false;
+            remoteCharacterId = -1;
             status = "等待好友加入…";
             listenThread = new Thread(ListenLoop) { IsBackground = true };
             listenThread.Start();
@@ -236,7 +238,8 @@ namespace Scavenger
                 stream = c.GetStream();
                 connected = true;
                 StartReader();
-                Send("{\"type\":\"hello\"}");
+                int myChar = Game.Instance != null ? (int)Game.Instance.selectedCharacter : 0;
+                Send("{\"type\":\"hello\",\"c\":" + myChar + "}");
                 status = "已连接主机，等待开始…";
                 Debug.Log("[Net] 已连接主机 " + addr);
             }
@@ -294,6 +297,7 @@ namespace Scavenger
             runningFlag = false;
             partnerJoined = false;
             connected = false;
+            remoteCharacterId = -1;
             try { listener?.Stop(); } catch { }
             try { client?.Close(); } catch { }
             try { stream?.Close(); } catch { }
@@ -459,15 +463,20 @@ namespace Scavenger
                 case "hello":
                     if (isHost && client != null)
                     {
+                        int rc = d.ContainsKey("c") ? (int)ToL(d["c"]) : 1;
+                        remoteCharacterId = rc >= 0 && rc <= 3 ? rc : 1;
                         partnerJoined = true;
                         status = "好友已加入";
-                        Send("{\"type\":\"welcome\"}");
-                        Debug.Log("[Net] 客机握手成功");
+                        int hc = Game.Instance != null ? (int)Game.Instance.selectedCharacter : 0;
+                        Send("{\"type\":\"welcome\",\"c\":" + hc + "}");
+                        Debug.Log("[Net] 客机握手成功，对方角色=" + remoteCharacterId);
                     }
                     break;
                 case "welcome":
                     if (!isHost)
                     {
+                        int hc = d.ContainsKey("c") ? (int)ToL(d["c"]) : 0;
+                        remoteCharacterId = hc >= 0 && hc <= 3 ? hc : 0;
                         partnerJoined = true;
                         status = "已连接主机";
                     }

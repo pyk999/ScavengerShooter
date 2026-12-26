@@ -239,8 +239,20 @@ namespace Scavenger
             players.Clear();
 
             // 双人：主机用岚，客户机用梅（各自本地控制，联机场景下颜色区分）
-            var hostDef = CharacterDef.Get(CharacterId.Lan);
-            var guestDef = CharacterDef.Get(CharacterId.Mei);
+            // 联机：每个玩家用自己选的 selectedCharacter；对方角色通过 hello/welcome 握手里的 c 字段同步
+            CharacterId hostId, guestId;
+            if (mode == GameMode.Client)
+            {
+                guestId = selectedCharacter;
+                hostId = (net != null && net.remoteCharacterId >= 0) ? (CharacterId)net.remoteCharacterId : CharacterId.Lan;
+            }
+            else
+            {
+                hostId = selectedCharacter;
+                guestId = (net != null && net.remoteCharacterId >= 0) ? (CharacterId)net.remoteCharacterId : CharacterId.Mei;
+            }
+            var hostDef = CharacterDef.Get(hostId);
+            var guestDef = CharacterDef.Get(guestId);
             SpawnPlayer(0, hostDef, mode != GameMode.Client, new Vector2(-90f, -380f));
             localPlayer = players[0];
             SpawnPlayer(1, guestDef, mode == GameMode.Client, new Vector2(90f, -380f));
@@ -252,11 +264,8 @@ namespace Scavenger
         {
             if (mode != GameMode.Single)
             {
-                // 联机：确保两名玩家已就绪（若之前未预创建则创建）
-                if (players.Count < 2)
-                {
-                    PrebuildPlayers();
-                }
+                // 联机：握手完成后按双方最终选择的角色重建两名玩家（等待期间预建的占位角色会被替换）
+                PrebuildPlayers();
             }
             else
             {
@@ -1476,6 +1485,7 @@ namespace Scavenger
                     if (netGhosts.TryGetValue(id, out e) && e != null)
                     {
                         e.ghostTarget = new Vector2(ex, ey);
+                        if (ehp < e.hp - 0.01f) e.PlayGhostHitVisual(false);   // 客机镜像怪掉血时补打击反馈（闪白+火花）
                         e.hp = ehp;
                         e.maxHp = emhp;
                     }

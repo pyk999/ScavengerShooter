@@ -221,12 +221,14 @@ namespace Scavenger
             if (g == null || g.fx == null || stats == null) return;
             bool cursed = stats.curses != null && stats.curses.Count > 0;
             bool blessed = stats.OwnedBlessingKinds() > 0;
-            if (!cursed && !blessed) { statusFxTimer = 0f; return; }
+            bool mei = stats.character != null && stats.character.id == CharacterId.Mei;
+            if (!cursed && !blessed && !mei) { statusFxTimer = 0f; return; }
             statusFxTimer -= Time.deltaTime;
             if (statusFxTimer > 0f) return;
-            statusFxTimer = cursed ? 0.62f : 0.95f;
+            statusFxTimer = cursed ? 0.62f : (blessed ? 0.95f : 0.24f);
             Vector2 pos = (Vector2)transform.position + new Vector2(UnityEngine.Random.Range(-18f, 18f), UnityEngine.Random.Range(-8f, 16f));
             if (cursed) g.fx.SpawnBurst("fx_shadow_wisp", pos, 0.22f, 0.62f, 0.8f, false);
+            else if (mei && !blessed) g.fx.SpawnBurst("fx_flame_puff", pos + new Vector2(0f, 6f), 0.14f, 0.42f, 0.3f, true);   // 梅：身边常燃小火苗/火星
             else g.fx.SpawnBurst("fx_bless_spark", pos + new Vector2(0f, 8f), 0.16f, 0.5f, 0.7f, true);
         }
 

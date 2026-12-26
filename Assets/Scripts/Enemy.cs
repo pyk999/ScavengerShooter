@@ -621,6 +621,19 @@ namespace Scavenger
             }
         }
 
+        // 联机客机的只读镜像怪：主机快照显示掉血时由客机本地播受击闪白/火花（不扣血、不结算）
+        public void PlayGhostHitVisual(bool crit)
+        {
+            flashTimer = 0.12f;
+            hitShrinkTimer = 0.15f;
+            var g = Game.Instance;
+            if (g != null && g.fx != null)
+            {
+                g.fx.SpawnHitFlash("fx_monster_hit", transform.position, 0.10f);
+                g.fx.SpawnBurst(crit ? "fx_crit_burst" : "fx_hit_spark", transform.position, 0.55f, 1.15f, 0.25f, true);
+            }
+        }
+
         public void TakeHit(float damage, bool crit, int attackerId, float lifeSteal, out bool died)
         {
             // 已经死掉的怪（同帧被第二支箭 / 爆炸再次命中）不再重复结算：否则分数会多算、enemiesAlive 会被多减导致波次计数错乱

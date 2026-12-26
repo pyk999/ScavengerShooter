@@ -593,6 +593,7 @@ namespace Scavenger
             if (loginMsg != null) loginMsg.text = "";
             if (registerMsg != null) registerMsg.text = "";
             if (loginPasswordInput != null) loginPasswordInput.text = "";
+            PlayFabAccountService.BackupCurrent();   // 登录/注册后自动把账号备份到云端（游客/管理员跳过）
             ShowMenu();
         }
 
@@ -601,6 +602,17 @@ namespace Scavenger
             if (loginMsg != null) loginMsg.text = "";
             string err;
             if (UserDatabase.Login(loginAccountInput.text, loginPasswordInput.text, out err)) AfterLogin();
+            else if (err != null && err.Contains("不存在"))
+            {
+                // 本机没有该账号 → 用 PlayFab 云账号备份跨电脑登录（验证云端密码哈希后导入本机）
+                string u = loginAccountInput.text, p = loginPasswordInput.text;
+                if (loginMsg != null) loginMsg.text = "本机没有这个账号，正在从云端查找…";
+                PlayFabAccountService.TryCloudLogin(u, p, (ok, msg) =>
+                {
+                    if (ok) AfterLogin();
+                    else if (loginMsg != null) loginMsg.text = msg ?? err;
+                });
+            }
             else if (loginMsg != null) loginMsg.text = err;
         }
 

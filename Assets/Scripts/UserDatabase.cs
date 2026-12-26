@@ -163,11 +163,46 @@ namespace Scavenger
             Current = null;
         }
 
+        // ===== 跨电脑账号云同步（PlayFab UserData 私有键 scavAccountV1）=====
+        // 导出当前普通账号（含随机盐 + SHA256 哈希，不含明文密码）
+        public static string ExportCloudAccountJson()
+        {
+            if (Current == null || Current.isGuest || Current.isAdmin) return "";
+            return JsonUtility.ToJson(Current, false);
+        }
+
+        // 本机找不到账号时：验证云端账号的密码哈希后导入本机 users.json
+        public static bool ImportCloudAccount(string json, string username, string password, out string error)
+        {
+            error = null;
+            EnsureLoaded();
+            username = (username ?? "").Trim();
+            if (string.IsNullOrEmpty(json)) { error = "云端没有该账号的存档"; return false; }
+            UserAccount acc = null;
+            try { acc = JsonUtility.FromJson<UserAccount>(json); } catch { acc = null; }
+            if (acc == null || string.IsNullOrEmpty(acc.username)) { error = "云端账号存档损坏"; return false; }
+            if (acc.username != username) { error = "云端账号与输入账号不一致"; return false; }
+            if (acc.isGuest || acc.isAdmin) { error = "云端存档不是普通账号"; return false; }
+            if (HashPassword(password, acc.salt) != acc.passwordHash) { error = "账号或密码错误（云端账号密码不匹配）"; return false; }
+            var local = db.users.Find(u => u.username == username);
+            if (local != null)
+            {
+                Current = local;
+                error = null;
+                return true;
+            }
+            db.users.Add(acc);
+            SaveToDisk();
+            Current = acc;
+            return true;
+        }
+
         // 保存当前账号存档（游客不落盘；未登录直接忽略）
         public static void Save()
         {
             if (Current == null || Current.isGuest) return;
             SaveToDisk();
+            PlayFabAccountService.BackupCurrent();   // 进度变动后账号云备份（服务内部有节流/失败不影响本地）
         }
 
         static void SaveToDisk()

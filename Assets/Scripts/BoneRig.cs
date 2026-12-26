@@ -246,20 +246,22 @@ namespace Scavenger
                     if (IsMoving)
                     {
                         // 四名角色的走路风格各不相同：岚轻快、梅左右摇摆、砚沉稳、影飘忽
-                        float hopAmp = heroStyle == 1 ? 4f : heroStyle == 2 ? 2.6f : heroStyle == 3 ? 7.5f : 5f;
-                        float tilt = heroStyle == 1 ? -9f : heroStyle == 2 ? -3f : heroStyle == 3 ? -5f : -6f;
+                        float hopAmp = heroStyle == 1 ? 6.5f : heroStyle == 2 ? 2.6f : heroStyle == 3 ? 7.5f : 5f;
+                        float tilt = heroStyle == 1 ? -12f : heroStyle == 2 ? -3f : heroStyle == 3 ? -5f : -6f;
                         float hop = Mathf.Abs(Mathf.Sin(walkPhase)) * hopAmp;
-                        float sway = heroStyle == 1 ? Mathf.Sin(walkPhase * 0.5f) * 3f : 0f;
+                        // 梅：更明显的火焰舞步——左右摇摆更大，身体跟着步点前后倾
+                        float sway = heroStyle == 1 ? Mathf.Sin(walkPhase * 0.5f) * 6.5f : 0f;
                         bt.localPosition = new Vector3(sway, hop, 0f);
-                        bt.localRotation = Quaternion.Euler(0f, 0f, tilt * AimX);
+                        bt.localRotation = Quaternion.Euler(0f, 0f, tilt * AimX + (heroStyle == 1 ? Mathf.Sin(walkPhase) * 4f : 0f));
                     }
                     else
                     {
                         // 待机呼吸：砚沉稳、影飘忽
-                        float breathe = Mathf.Sin(breathePhase) * (heroStyle == 2 ? 0.8f : heroStyle == 3 ? 1.8f : 1.2f);
-                        float floatX = heroStyle == 3 ? Mathf.Sin(breathePhase * 0.7f) * 1.5f : 0f;
+                        float breathe = Mathf.Sin(breathePhase) * (heroStyle == 2 ? 0.8f : heroStyle == 3 ? 1.8f : heroStyle == 1 ? 1.9f : 1.2f);
+                        float floatX = heroStyle == 3 ? Mathf.Sin(breathePhase * 0.7f) * 1.5f : heroStyle == 1 ? Mathf.Sin(breathePhase * 0.65f) * 2.6f : 0f;
                         bt.localPosition = new Vector3(floatX, breathe, 0f);
-                        bt.localRotation = Quaternion.identity;
+                        // 梅待机时轻轻摆动火焰身姿（其余角色保持呼吸起伏即可）
+                        bt.localRotation = heroStyle == 1 ? Quaternion.Euler(0f, 0f, Mathf.Sin(breathePhase * 0.8f) * 2.6f) : Quaternion.identity;
                     }
                     // 射击后坐：身体略微下压再回弹（TriggerShoot 设置 recoilAmount）
                     if (recoilAmount > 0f)
@@ -475,17 +477,17 @@ namespace Scavenger
             {
                 case 0:  // 岚 · 疾风快弓：起手快而轻，前臂高抬、后手小而快地弹弦，弓腕利落上挑，前弓后蹬
                     dShF = 8f; dShB = -8f; dElF = 30f; dElB = 24f; dWrF = 8f; dWrB = -8f; dHead = -2f; kneeExtra = 3f; legDrawF = -6f; legDrawB = 5f; break;
-                case 1:  // 梅 · 焚蚀重弓：沉肩压腕、拉距大，后手深拉，重心下沉屈膝
-                    dShF = 10f; dShB = -14f; dElF = 34f; dElB = 38f; dWrF = 10f; dWrB = -12f; dHead = 2f; kneeExtra = 8f; legDrawF = -5f; legDrawB = 5f; break;
+                case 1:  // 梅 · 焚蚀重弓：动作幅度更大——沉肩压腕、深拉重弓、屈膝沉重心、拉弓时昂首蓄焰
+                    dShF = 14f; dShB = -22f; dElF = 44f; dElB = 50f; dWrF = 14f; dWrB = -16f; dHead = 4f; kneeExtra = 11f; legDrawF = -8f; legDrawB = 8f; break;
                 case 2:  // 砚 · 铁壁架盾：持弓手小幅抬肘稳弓，盾臂上抬屈肘护在身前，双腿开立如磐石，几乎不后坐
                     dShF = 4f; dShB = 6f; dElF = 16f; dElB = 22f; dWrF = 4f; dWrB = -4f; dHead = 0f; kneeExtra = 4f; legDrawF = -8f; legDrawB = 8f; break;
                 default: // 影 · 暗影疾射：弓臂近乎打直、后手高拉翻腕，压低身形侧身快射
                     dShF = 6f; dShB = -18f; dElF = 20f; dElB = 40f; dWrF = 12f; dWrB = -14f; dHead = -3f; kneeExtra = 10f; legDrawF = -10f; legDrawB = 8f; break;
             }
-            float legAmp = heroStyle == 1 ? 11f : heroStyle == 2 ? 10f : heroStyle == 3 ? 14f : 13f;
-            float kneeAmp = heroStyle == 1 ? 20f : heroStyle == 2 ? 16f : heroStyle == 3 ? 26f : 24f;
-            float armFAmp = heroStyle == 1 ? 4f : heroStyle == 2 ? 4f : heroStyle == 3 ? 7f : 6f;
-            float armBAmp = heroStyle == 1 ? 7f : heroStyle == 2 ? 8f : heroStyle == 3 ? 11f : 11f;
+            float legAmp = heroStyle == 1 ? 16f : heroStyle == 2 ? 10f : heroStyle == 3 ? 14f : 13f;
+            float kneeAmp = heroStyle == 1 ? 27f : heroStyle == 2 ? 16f : heroStyle == 3 ? 26f : 24f;
+            float armFAmp = heroStyle == 1 ? 8f : heroStyle == 2 ? 4f : heroStyle == 3 ? 7f : 6f;
+            float armBAmp = heroStyle == 1 ? 14f : heroStyle == 2 ? 8f : heroStyle == 3 ? 11f : 11f;
 
             // ---- 腿：髋摆大腿 + 膝屈小腿；拉弓时叠加各角色专属站桩/沉膝 ----
             float flexL = kneeAmp * Mathf.Clamp01(Mathf.Cos(pWalk)) * mv + kneeExtra * draw;
@@ -565,13 +567,13 @@ namespace Scavenger
             if (recoilAmount > 0f)
             {
                 float rk = Mathf.Clamp01(recoilAmount / 0.12f);
-                wrF -= rk * (heroStyle == 0 ? 14f : heroStyle == 1 ? 10f : heroStyle == 2 ? 4f : 16f);
-                wrB -= rk * (heroStyle == 0 ? 6f : heroStyle == 1 ? 8f : heroStyle == 2 ? 2f : 9f);
+                wrF -= rk * (heroStyle == 0 ? 14f : heroStyle == 1 ? 17f : heroStyle == 2 ? 4f : 16f);
+                wrB -= rk * (heroStyle == 0 ? 6f : heroStyle == 1 ? 13f : heroStyle == 2 ? 2f : 9f);
             }
             if (hitFlashTimer > 0f) wrF -= Mathf.Clamp01(hitFlashTimer / 0.12f) * 8f;
             float idle = 1f - mv;
             if (heroStyle == 0) wrF += Mathf.Sin(Time.time * 2.2f) * 3f * idle;
-            else if (heroStyle == 1) wrB += Mathf.Sin(Time.time * 1.7f) * 4f * idle;
+            else if (heroStyle == 1) { wrB += Mathf.Sin(Time.time * 1.7f) * 5f * idle; wrF += Mathf.Sin(Time.time * 1.35f + 0.4f) * 3f * idle; }
             else if (heroStyle == 2) wrF -= 4f * idle;
             else wrB += Mathf.Sin(Time.time * 3.1f) * 5f * idle;
             SetPartZ(wArmF, wrF);
