@@ -493,6 +493,7 @@ namespace Scavenger
             // 每角色不同步频：岚快（14/s）、梅稳（10.5/s）、砚沉（8.5/s）、影飘（10.8/s）
             float walkRate = heroStyle == 0 ? 14f : heroStyle == 1 ? 10.5f : heroStyle == 2 ? 8.5f : 10.8f;
             pWalk += dt * (IsMoving ? walkRate : 0f);
+            walkPhase = pWalk;   // 整身起伏与腿/臂步态严格同频（之前 walkPhase 固定 14/s，梅/砚/影身体与腿会错拍）
             float s = Mathf.Sin(pWalk);
             float br = Mathf.Sin(breathePhase);
             float mv = pMoveBlend;
@@ -518,8 +519,10 @@ namespace Scavenger
             float armBAmp = heroStyle == 0 ? 15f : heroStyle == 1 ? 12f : heroStyle == 2 ? 6f : 9f;
 
             // ---- 腿：髋摆大腿 + 膝屈小腿；拉弓时叠加各角色专属站桩/沉膝 ----
-            float flexL = kneeAmp * Mathf.Clamp01(Mathf.Cos(pWalk)) * mv + kneeExtra * draw;
-            float flexR = kneeAmp * Mathf.Clamp01(-Mathf.Cos(pWalk)) * mv + kneeExtra * draw;
+            // 膝盖屈伸相位略提前 0.25 rad：抬脚/落脚的膝关节先于髋到位，步态更像有重心转移
+            float kw = pWalk + 0.25f;
+            float flexL = kneeAmp * Mathf.Clamp01(Mathf.Cos(kw)) * mv + kneeExtra * draw;
+            float flexR = kneeAmp * Mathf.Clamp01(-Mathf.Cos(kw)) * mv + kneeExtra * draw;
             SetPartZ(pLegL,  s * legAmp * mv + legDrawF * draw);
             SetPartZ(pLegR, -s * legAmp * mv + legDrawB * draw);
             SetPartZ(kLegL, -flexL);
@@ -585,6 +588,16 @@ namespace Scavenger
                 }
             }
             if (hitFlashTimer > 0f) { float hk = Mathf.Clamp01(hitFlashTimer / 0.12f); armF -= 8f * hk; armB -= 8f * hk; elbF += 12f * hk; elbB += 10f * hk; }
+            // ---- 关节拖尾：肩先动 → 肘延迟 0.7rad → 腕再延迟（走路时更细的层次）----
+            if (mv > 0.001f)
+            {
+                float lagA = Mathf.Cos(pWalk - 0.7f) * mv;
+                float lagE = Mathf.Sin(pWalk - 1.25f) * mv;
+                float armLag = heroStyle == 0 ? 2.2f : heroStyle == 1 ? 1.5f : heroStyle == 2 ? 0.7f : 1.8f;
+                float elbowLag = heroStyle == 0 ? 4.2f : heroStyle == 1 ? 3.2f : heroStyle == 2 ? 1.4f : 3.4f;
+                armF += lagA * armLag; armB -= lagA * armLag * 0.8f;
+                elbF += lagE * elbowLag; elbB -= lagE * elbowLag * 0.8f;
+            }
             SetPartZ(pArmF, armF);
             SetPartZ(pArmB, armB);
             SetPartZ(eArmF, elbF);
@@ -592,6 +605,12 @@ namespace Scavenger
             // ---- 手腕：每角色压腕/翻腕幅度不同；放箭后坐时手腕回弹（岚/影脆、砚稳）----
             float wrF = dWrF * draw + s * 5f * mv + br * 1.5f * (1f - mv);
             float wrB = dWrB * draw - s * 7f * mv - br * 1.5f * (1f - mv);
+            if (mv > 0.001f)
+            {
+                float lagW = Mathf.Sin(pWalk - 1.6f) * mv;   // 手腕比肘再慢半拍，像自然甩手
+                wrF += lagW * (heroStyle == 0 ? 3.2f : heroStyle == 1 ? 2.4f : heroStyle == 2 ? 0.9f : 2.8f);
+                wrB -= lagW * (heroStyle == 0 ? 2.2f : heroStyle == 1 ? 1.8f : heroStyle == 2 ? 0.7f : 2.0f);
+            }
             if (recoilAmount > 0f)
             {
                 float rk = Mathf.Clamp01(recoilAmount / 0.12f);
@@ -606,8 +625,11 @@ namespace Scavenger
             else wrB += Mathf.Sin(Time.time * 3.1f) * 5f * idle;
             SetPartZ(wArmF, wrF);
             SetPartZ(wArmB, wrB);
-            // ---- 头：走路轻点 + 待机呼吸 + 拉弓时随角色低头/昂首 ----
-            SetPartZ(pHead, Mathf.Sin(pWalk * 2f) * 0.8f * mv + br * 0.8f * (1f - mv) + dHead * draw);
+            // ---- 头：两倍步频的轻点 + 反向稳定补偿（晃身不晃头）+ 待机呼吸 + 拉弓抬头/低头 ----
+            float headNodAmp = heroStyle == 0 ? 1.5f : heroStyle == 1 ? 1.1f : heroStyle == 2 ? 1.8f : 0.7f;
+            float headSteady = heroStyle == 0 ? 1.0f : heroStyle == 1 ? 0.8f : heroStyle == 2 ? 0.4f : 0.9f;
+            float headWalk = Mathf.Sin(pWalk * 2f + 0.5f) * headNodAmp * mv - Mathf.Sin(pWalk) * headSteady * mv;
+            SetPartZ(pHead, headWalk + br * 0.8f * (1f - mv) + dHead * draw);
         }
     }
 }
