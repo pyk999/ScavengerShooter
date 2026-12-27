@@ -98,3 +98,7 @@ Unity 2D 像素风俯视角/横屏射击肉鸽小游戏：黄昏荒野拾荒者�
 - 客机掉线/主机退出：GameUI.ShowRejoinClient() 显示「连接已断开 · 游戏已暂停」，按钮变「返回房间列表」；回房间页输入原房间号可重新加入（主机仍在等待时有效）。
 - 主机重连成功（net.partnerJoined=true）：隐藏等待页，普通状态直接继续；若断线时正在祝福门，则重置双方选择并重新 SendGate 同一对选项。新来的客机走正常 hello/welcome → BuildPlayersAndStart，主机发快照同步波次/敌人/血量/位置。
 - 注意：重连后客机是全新的本地表现，祝福/金币等只作画面显示同步；若房主已退出/关闭房间则无法重连，只能返回房间列表开新局。
+
+## 2026-12-27 登录页退出游戏
+- BuildLogin 新增「退出游戏」按钮（340×46，位于注册/忘记密码文字链下方、版本号上方，使用游客次按钮同款羊皮纸深棕描边素材）。
+- 点击 OnLoginExitClick：保存 PlayerPrefs → 独立版 Application.Quit() 关闭进程；Unity 编辑器内则 EditorApplication.isPlaying=false 结束播放，便于测试。

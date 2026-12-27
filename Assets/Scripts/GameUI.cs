@@ -428,6 +428,9 @@ namespace Scavenger
             MakeLinkText(loginRoot, "注册账号", font, 150, 700, 120, TextAnchor.MiddleLeft, ShowRegister);
             MakeLinkText(loginRoot, "忘记密码", font, 280, 700, 110, TextAnchor.MiddleRight, OnForgotClick);
 
+            // 登录页退出游戏按钮（340×46，放在文字链下方 / 版本号上方；点击真正关闭程序）
+            MakeLoginButton(loginRoot, "退出游戏", "btn_guest_340x52", 100, 748, 340, 46, OnLoginExitClick, new Color32(0xF6, 0xE4, 0xC4, 0xff));
+
             loginMsg = MakeText(loginRoot, "", font, 16, Vector2.zero, TextAnchor.MiddleCenter);
             loginMsg.color = new Color32(0xC0, 0x4A, 0x3A, 0xff);
             PlaceTopLeft((RectTransform)loginMsg.transform, 70, 642, 400, 24);
@@ -595,6 +598,17 @@ namespace Scavenger
             if (loginPasswordInput != null) loginPasswordInput.text = "";
             PlayFabAccountService.BackupCurrent();   // 登录/注册后自动把账号备份到云端（游客/管理员跳过）
             ShowMenu();
+        }
+
+        // 登录页「退出游戏」：直接保存设置并关闭客户端（编辑器里结束播放模式，方便测试）
+        void OnLoginExitClick()
+        {
+            try { PlayerPrefs.Save(); } catch { }
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         void OnLoginClick()
