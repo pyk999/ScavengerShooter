@@ -136,3 +136,13 @@ Unity 2D 像素风俯视角/横屏射击肉鸽小游戏：黄昏荒野拾荒者�
   岚 左14.5/右49.5 y42 0.47；梅 31/53 y44 0.49；砚 29/60 y39 0.47；影 37.5/67.5 y40 0.49（左上原点像素坐标）
 - wingAnchors 改为 Vector4(leftX,rightX,y,scale)；jL/jR 分别 localPosition=(leftX-50.5,48-y)、(rightX-50.5,48-y)，仍是 body 固定子节点；扇动幅度保持飞行6°/地面3°。
 - 已构建四角色截图探针并出 contact sheet 检查：四名角色两翼均贴在各自背部两侧（翼根local=l/r记录见临时日志，已删除）。最终包已重打。
+
+## 2026-12-28 画质三档真正有区别
+- 之前只是调用 Unity 内置 QualitySettings 1/3/5，但 2D 项目这几个档位参数几乎一样 → 肉眼无区别。
+- 现在 GameSettings.QualityTier + ApplyQuality 叠加真实可见/可测的差异：
+  | 档位 | 环境光尘/星屑(fx) | 箭矢拖尾/回响残影密度 | 抗锯齿 |
+  | 低(SetQuality=1) | 0 颗 | 25% | 0 |
+  | 中(3) | 16 颗（暖金/冷蓝闪烁上飘） | 60% | 2x |
+  | 高(5) | 42 颗，更大更亮 | 100% | 4x |
+- 新增 Core/QualityAmbient.cs（RuntimeInitializeOnLoad，画世界层 sortingOrder16，屏幕 UI 之下）：设置页切换画质时 ForceRefresh → 立即重建数量；飘动/闪烁用 unscaledTime，菜单暂停时也可见。
+- FxManager.Density 由 ApplyQuality 设置，SpawnGhost 对 fx_arrow_trail/fx_echo_ghost/fx_pierce_ghost 按 Density 抽稀（低25%/中60%/高100%），高画质拖尾/残影更足，低画质更省性能。

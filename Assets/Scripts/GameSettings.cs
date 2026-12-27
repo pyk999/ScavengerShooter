@@ -14,6 +14,8 @@ namespace Scavenger
         public static int Language { get { return PlayerPrefs.GetInt("SetLang", 0); } }
         // 画质：0..5 对应工程里的 6 个 QualitySettings 档位（Very Low .. Ultra）
         public static int Quality { get { return PlayerPrefs.GetInt("SetQuality", QualitySettings.GetQualityLevel()); } }
+        // 画质三档：低=0（SetQuality 1）、中=1（SetQuality 3）、高=2（SetQuality 5）
+        public static int QualityTier { get { int q = Quality; return q >= 5 ? 2 : (q >= 3 ? 1 : 0); } }
 
         public static void SaveMusic(float v) { PlayerPrefs.SetFloat("SetMusicVol", Mathf.Clamp01(v)); PlayerPrefs.Save(); Apply(); }
         public static void SaveSfx(float v) { PlayerPrefs.SetFloat("SetSfxVol", Mathf.Clamp01(v)); PlayerPrefs.Save(); Apply(); }
@@ -30,6 +32,12 @@ namespace Scavenger
         {
             int q = Mathf.Clamp(Quality, 0, 5);
             if (QualitySettings.GetQualityLevel() != q) QualitySettings.SetQualityLevel(q, true);
+            int tier = QualityTier;
+            // 真正可见的画质差异：
+            //  高：环境光尘 42 颗 + 箭矢拖尾/残影 100%；中：16 颗 + 60%；低：无环境光尘 + 25% 拖尾
+            FxManager.Density = tier == 2 ? 1f : (tier == 1 ? 0.6f : 0.25f);
+            QualitySettings.antiAliasing = tier == 2 ? 4 : (tier == 1 ? 2 : 0);
+            QualityAmbient.ForceRefresh();
         }
 
         // ===== 分辨率选项：0 = 全屏（原生）；1..6 = 窗口模式，直接改整个窗口的客户区大小 =====

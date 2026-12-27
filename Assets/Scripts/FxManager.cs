@@ -21,6 +21,8 @@ namespace Scavenger
 
     public class FxManager
     {
+        public static float Density = 1f;   // 画质档位控制拖尾/残影密度：高1.0 中0.6 低0.25
+        static int densityTick;
         readonly Transform parent;
         readonly Dictionary<string, List<FxInstance>> pools = new Dictionary<string, List<FxInstance>>();
         readonly Dictionary<string, Sprite> spriteCache = new Dictionary<string, Sprite>();
@@ -103,6 +105,12 @@ namespace Scavenger
         // 残影类：缩放 1→0.8 淡出，可随方向旋转
         public void SpawnGhost(string key, Vector2 pos, Vector2 dir, float duration, bool additive = false, float alpha = 0.9f)
         {
+            // 低/中画质减少箭矢拖尾、回响/穿透残影的数量（高画质 100%）
+            if (Density < 0.999f && (key == "fx_arrow_trail" || key == "fx_echo_ghost" || key == "fx_pierce_ghost"))
+            {
+                densityTick++;
+                if ((densityTick % 100) >= Mathf.RoundToInt(Density * 100f)) return;
+            }
             var inst = GetFromPool(key);
             inst.go.name = key;
             inst.go.transform.position = pos;
