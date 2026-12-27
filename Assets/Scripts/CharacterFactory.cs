@@ -173,7 +173,10 @@ namespace Scavenger
             // 身体容器：整身倾斜/跳跃/技能缩放作用在这上面；统一视觉宽度 74.5（高 96，101×96 像素图）
             var bodyGo = new GameObject("body");
             bodyGo.transform.SetParent(go.transform, false);
-            bodyGo.transform.localScale = new Vector3(74.5f / 101f, 1f, 1f);
+            // 梅/砚/影原画比第一关岚明显偏瘦：按角色做横向体型补偿（只加宽，不改高度、不缩放大头/脚比例太多）
+            // 岚基准 1.0；梅 +17% / 砚 +8% / 影 +14%，让躯干厚度接近岚的 50px 基准，同时保留各自画风。
+            float bulkX = def.id == CharacterId.Mei ? 1.17f : def.id == CharacterId.Yan ? 1.08f : def.id == CharacterId.Ying ? 1.14f : 1f;
+            bodyGo.transform.localScale = new Vector3(74.5f / 101f * bulkX, 1f, 1f);
             rig.animRoot = bodyGo.transform;
 
             if (!BuildHeroPuppet(rig, bodyGo.transform, key))
