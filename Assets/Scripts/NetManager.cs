@@ -251,6 +251,36 @@ namespace Scavenger
             }
         }
 
+        // 主机：客机掉线后保留原房间号与端口，重新监听并恢复 UDP 房间广播，让好友能输入同一房间号重新加入
+        public void BeginRejoinListen()
+        {
+            if (!isHost) return;
+            runningFlag = false;   // 先让旧的 Accept/读包/UDP 线程自然退出
+            try { listener?.Stop(); } catch { }
+            try { client?.Close(); } catch { }
+            try { stream?.Close(); } catch { }
+            try { udpDiscovery?.Close(); } catch { }
+            Thread.Sleep(120);
+            client = null; stream = null; udpDiscovery = null;
+            partnerJoined = false; remoteCharacterId = -1;
+            runningFlag = true; connected = true; status = "等待好友重新加入…";
+            try
+            {
+                listener = new TcpListener(IPAddress.Any, TcpPort);
+                listener.Start();
+            }
+            catch (Exception e)
+            {
+                lastError = e.Message; connected = false; runningFlag = false;
+                Debug.LogWarning("[Net] 等待重连监听启动失败：" + e.Message);
+                return;
+            }
+            listenThread = new Thread(ListenLoop) { IsBackground = true };
+            listenThread.Start();
+            try { StartDiscoveryResponder(); } catch (Exception e) { Debug.LogWarning("[Net] UDP 房间广播重启失败：" + e.Message); }
+            Debug.Log("[Net] 房间 " + roomCode + " 等待客机重新加入");
+        }
+
         // ---------------- 公共：收包线程 ----------------
         void StartReader()
         {

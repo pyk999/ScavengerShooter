@@ -16,6 +16,7 @@ namespace Scavenger
         public bool paused;
         public bool over;
         public bool waitingForPartner;  // 双人联机：等待第二人加入后才开始
+        public bool waitingForRejoin;   // 联机中有队友掉线：本局暂停，等待重连（主机）/可返回房间列表（客机）
         bool disconnectNotified;        // 联机断线处理是否已执行
         public CharacterId selectedCharacter = CharacterId.Lan;  // 单人模式所选角色
         public int startWave = 1;   // 起始波次（关卡选择页可指定从某关开始）
@@ -173,6 +174,7 @@ namespace Scavenger
             mode = m;
             GameFlow.Enter(GamePhase.Battle, "StartRun");
             disconnectNotified = false;
+            waitingForRejoin = false;
             over = false;
             paused = false;
             score = 0;
@@ -891,6 +893,16 @@ namespace Scavenger
             if (mode == GameMode.Host && net != null) net.SendEvent("over");
         }
 
+        // 主机在「队友已退出·等待重连」界面点击「结束游戏」：关闭房间并进入本局结算
+        public void HostEndAfterPartnerLeft()
+        {
+            waitingForRejoin = false;
+            if (net != null) net.Stop();
+            if (GameUI.Instance != null) GameUI.Instance.HideWaiting();
+            if (over) return;
+            EndGame();
+        }
+
         public void Restart()
         {
             Time.timeScale = 1f;
@@ -1404,16 +1416,45 @@ namespace Scavenger
             {
                 BuildPlayersAndStart();
             }
-            // 联机断线处理：开打后若连接断开（客机返回主菜单；主机提示后可继续单人）
+            // 主机等待掉线队友重新加入成功：恢复本局（若当时正在祝福门，则重新广播同一扇门）
+            if (waitingForRejoin && net != null && net.partnerJoined)
+            {
+                waitingForRejoin = false; disconnectNotified = false;
+                if (GameUI.Instance != null) GameUI.Instance.HideWaiting();
+                if (over) return;
+                if (gate != null && gate.active && gate.left != null && gate.right != null)
+                {
+                    gateHostPick = -1; gateGuestPick = -1; onlineGate = true;
+                    if (net.connected) net.SendGate(gate.left.id, gate.right.id, gateIsMilestone);
+                    running = false; paused = false; Time.timeScale = 0f;
+                    if (GameUI.Instance != null) GameUI.Instance.ShowGate();
+                    Notify("队友已重新加入，继续选择祝福");
+                }
+                else
+                {
+                    running = true; paused = false; Time.timeScale = 1f;
+                    Notify("队友已重新加入，游戏继续！");
+                }
+            }
+            // 联机断线：暂停并显示“有人退出”；主机保留房间等待重连（也可结束本局），客机可返回房间列表重新加入
             if (net != null && !waitingForPartner && !over && runTime > 0.3f && !net.connected && !disconnectNotified)
             {
                 disconnectNotified = true;
-                if (mode == GameMode.Client)
+                running = false; paused = true; Time.timeScale = 0f;
+                if (mode == GameMode.Host)
                 {
-                    ResignToMenu();
-                    return;
+                    waitingForRejoin = true;
+                    net.BeginRejoinListen();
+                    if (GameUI.Instance != null) GameUI.Instance.ShowRejoinHost();
+                    Notify("队友已退出，游戏已暂停，等待重新加入…");
                 }
-                else if (mode == GameMode.Host) Notify("客机已断开连接，可继续单人游玩");
+                else if (mode == GameMode.Client)
+                {
+                    waitingForRejoin = true;
+                    if (net != null) net.Stop();
+                    if (GameUI.Instance != null) GameUI.Instance.ShowRejoinClient();
+                    Notify("主机已退出或连接断开，游戏已暂停");
+                }
             }
 
             // 全局输入：Esc 统一在此处理（只处理一次，避免与 GameUI 重复触发）

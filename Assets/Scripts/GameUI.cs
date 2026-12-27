@@ -2210,7 +2210,50 @@ namespace Scavenger
             var sub = MakeText(waitingRoot, "", font, 20, new Vector2(0, -10), TextAnchor.MiddleCenter);
             sub.color = TextMuted;
 
-            MakeButton(waitingRoot, "取消等待", font, new Vector2(0, -110), new Vector2(260, 58), new Color(0.35f, 0.38f, 0.45f), () => Game.Instance.ResignToMenu());
+            var waitingCancelBtn = MakeButton(waitingRoot, "取消等待", font, new Vector2(0, -110), new Vector2(260, 58), new Color(0.35f, 0.38f, 0.45f), OnWaitingCancelClick);
+            waitingCancelText = waitingCancelBtn.GetComponentInChildren<Text>();
+        }
+
+        Text waitingCancelText;   // 等待页底部按钮文字（初始=取消等待 / 队友掉线=结束游戏 / 客机=返回房间列表）
+
+        void OnWaitingCancelClick()
+        {
+            var g = Game.Instance;
+            if (g == null) return;
+            if (g.waitingForRejoin)
+            {
+                if (g.mode == GameMode.Client)
+                {
+                    g.waitingForRejoin = false;
+                    g.ResignToMenu();
+                    ShowRoomList();
+                }
+                else g.HostEndAfterPartnerLeft();
+                return;
+            }
+            g.ResignToMenu();
+        }
+
+        // 主机：队友退出 → 游戏已暂停，显示原房间号等待客机重新加入；底部按钮=结束游戏
+        public void ShowRejoinHost()
+        {
+            if (waitingRoot == null) return;
+            waitingRoot.SetActive(true);
+            var g = Game.Instance;
+            waitingText.text = "队友已退出 · 游戏已暂停";
+            string code = g.net != null ? g.net.roomCode : "----";
+            SetWaitingSub("等待好友重新加入…\n房间号：" + code + "（好友在主菜单 → 局域网联机 → 输入此房间号重新加入）\n同一 Wi-Fi / 路由器  ·  好友重新加入后自动继续\n或点击下方按钮由房主结束本局");
+            if (waitingCancelText != null) waitingCancelText.text = "结束游戏";
+        }
+
+        // 客机：连接断开 → 暂停并提示；底部按钮=返回房间列表，可输入原房间号重新加入（如果房主仍在等待）
+        public void ShowRejoinClient()
+        {
+            if (waitingRoot == null) return;
+            waitingRoot.SetActive(true);
+            waitingText.text = "连接已断开 · 游戏已暂停";
+            SetWaitingSub("主机已退出或网络中断。\n点击下方按钮返回房间列表，输入原房间号可重新加入（若房主仍在等待）");
+            if (waitingCancelText != null) waitingCancelText.text = "返回房间列表";
         }
 
         string _lastWaitStatus = "";
@@ -2234,6 +2277,7 @@ namespace Scavenger
             if (waitingRoot == null) return;
             waitingRoot.SetActive(true);
             PlayMusic(MusicManager.Menu);
+            if (waitingCancelText != null) waitingCancelText.text = "取消等待";
             var g = Game.Instance;
             _lastWaitStatus = "";
             if (g.mode == GameMode.Host)
