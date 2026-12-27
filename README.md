@@ -129,3 +129,10 @@ Unity 2D 像素风俯视角/横屏射击肉鸽小游戏：黄昏荒野拾荒者�
 - 上轮只重置 timeScale 无效。真正原因：新加的队友掉线检测没有判断 mode，单机也满足 net.connected=false → 开局 runTime>0.3 时误走断线分支：running=false、paused=true、timeScale=0（单机又不进入 host/client 子分支），所以前 0.3 秒能动然后突然卡死；按 Esc 调 TogglePause 又恢复，disconnectNotified=true 后不再触发。
 - 修复：Game.Update 断线检测条件加 (mode == GameMode.Host || mode == GameMode.Client)，单机不执行断线暂停。
 - 探针实测 StartRun(Single) 后 0.4/0.7/1.1/1.4 秒：run=True paused=False timeScale=1 runTime 0.38→1.59，敌人 1→2 正常刷新。此前的 timeScale=1 重置保留作为额外保险。
+
+## 2026-12-28 凌晨：翅膀真正紧贴背部两侧（按躯干包围盒，不再按101画布中线镜像）
+- 之前错误：101×96立绘里角色躯干并不居中（岚躯干 alpha 范围 x7..57，弓/前臂在右）；按画布中线 50.5 做左右对称 12/89 会把右翼挂到弓旁边。
+- 现在每角色分别取自身 *_torso.png alpha 包围盒左右两侧内缩作为翼根：
+  岚 左14.5/右49.5 y42 0.47；梅 31/53 y44 0.49；砚 29/60 y39 0.47；影 37.5/67.5 y40 0.49（左上原点像素坐标）
+- wingAnchors 改为 Vector4(leftX,rightX,y,scale)；jL/jR 分别 localPosition=(leftX-50.5,48-y)、(rightX-50.5,48-y)，仍是 body 固定子节点；扇动幅度保持飞行6°/地面3°。
+- 已构建四角色截图探针并出 contact sheet 检查：四名角色两翼均贴在各自背部两侧（翼根local=l/r记录见临时日志，已删除）。最终包已重打。

@@ -340,16 +340,16 @@ namespace Scavenger
             if (sr != null) flash.Add(sr);
         }
 
-        // 黄昏之翼（新版）：128×96 像素金色羽毛翼（右翼 + 镜像左翼），每侧 1 个翼根关节绕上背锚点扇动
-        // 每角色锚点 = 101×96 原立绘的「上背」像素坐标（左上原点），不是头/颈；scale 为翼面缩放
-        static readonly Dictionary<string, Vector3> wingAnchors = new Dictionary<string, Vector3>
+        // 黄昏之翼：128×96 像素金色羽毛翼（右翼 + 镜像左翼），每侧 1 个翼根关节
+        // 锚点 = 101×96 原立绘上「躯干背部」的像素坐标（左上原点），不是按 101 宽画布中线镜像——
+        // 各角色躯干在画布里的横向位置不同（岚的弓/前臂在右侧，躯干偏左），必须按躯干真实左右边缘各设一个翼根。
+        // Vector4 = (左翼根x, 右翼根x, 翼根y, 翼面缩放)，左右值来自对应角色 *_torso.png alpha 包围盒的两侧内缩。
+        static readonly Dictionary<string, Vector4> wingAnchors = new Dictionary<string, Vector4>
         {
-            // x = 左翼根所在上背左侧像素；右翼根 = 101 - x（关于脊柱中线 50.5 对称）
-            // 两只翅膀各自独立挂在背部左右两侧肩胛，翼根不再共用中心点
-            { "lan",  new Vector3(12.0f, 42f, 0.47f) },   // 岚：左 12 / 右 89 —— 正好在人物躯干左右边缘外侧
-            { "mei",  new Vector3(12.0f, 42f, 0.49f) },   // 梅：左 12 / 右 89
-            { "yan",  new Vector3(10.0f, 41f, 0.47f) },   // 砚：左 10 / 右 91
-            { "ying", new Vector3(11.0f, 41f, 0.49f) },   // 影：左 11 / 右 90
+            { "lan",  new Vector4(14.5f, 49.5f, 42f, 0.47f) },   // 岚躯干x 7..57：左/右肩胛后侧，紧贴背部两侧
+            { "mei",  new Vector4(31.0f, 53.0f, 44f, 0.49f) },   // 梅躯干x 26..58
+            { "yan",  new Vector4(29.0f, 60.0f, 39f, 0.47f) },   // 砚躯干x 22..67
+            { "ying", new Vector4(37.5f, 67.5f, 40f, 0.49f) },   // 影躯干x 31..74
         };
 
         static Sprite LoadWingSprite(string path, Vector2 pivotNorm)
@@ -380,16 +380,16 @@ namespace Scavenger
             var rWing = LoadWingSprite("Sprites/wings/wingR_full", new Vector2(baseX / w, 1f - baseY / h));
             var lWing = LoadWingSprite("Sprites/wings/wingL_full", new Vector2((w - baseX) / w, 1f - baseY / h));
             if (rWing == null || lWing == null) return;
-            Vector3 anchor;
-            if (!wingAnchors.TryGetValue(key, out anchor)) anchor = new Vector3(43f, 43f, 0.52f);
+            Vector4 anchor;
+            if (!wingAnchors.TryGetValue(key, out anchor)) anchor = new Vector4(14.5f, 49.5f, 42f, 0.47f);
 
-            // 两只翅膀分别挂在背部左右两侧（左翼根 leftX / 右翼根 rightX = 101 - leftX），
+            // 两只翅膀分别紧贴在上背两侧（各角色按自身躯干左右边缘取 leftX/rightX，不再相对101画布中线镜像），
             // roots 只作为显隐总开关；各翼根是 body 的固定子节点，不随飞行/招手/移动改位置。
             var root = new GameObject("Wings");
             root.transform.SetParent(body, false);
             root.transform.localPosition = Vector3.zero;
             root.transform.localRotation = Quaternion.identity;
-            float leftX = anchor.x, rightX = 101f - leftX, ay = anchor.y, sc = anchor.z;
+            float leftX = anchor.x, rightX = anchor.y, ay = anchor.z, sc = anchor.w;
 
             var jL = new GameObject("J_wingL0").transform;
             jL.SetParent(root.transform, false);
