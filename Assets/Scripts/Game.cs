@@ -1489,7 +1489,7 @@ namespace Scavenger
                 }
             }
             // 联机断线：暂停并显示“有人退出”；主机保留房间等待重连（也可结束本局），客机可返回房间列表重新加入
-            if (net != null && !waitingForPartner && !over && runTime > 0.3f && !net.connected && !disconnectNotified)
+            if (net != null && (mode == GameMode.Host || mode == GameMode.Client) && !waitingForPartner && !over && runTime > 0.3f && !net.connected && !disconnectNotified)
             {
                 disconnectNotified = true;
                 running = false; paused = true; Time.timeScale = 0f;

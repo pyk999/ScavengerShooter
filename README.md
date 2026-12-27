@@ -124,3 +124,8 @@ Unity 2D 像素风俯视角/横屏射击肉鸽小游戏：黄昏荒野拾荒者�
 ## 2026-12-27 修复：开局必须按 Esc 才能动
 - 根因：单机 TAB 面板打开时 SetTabPanel(true) 会把 Time.timeScale 置 0；Close 恢复 1。若上一局 TAB 未关闭/直接重开，StartRun 只重置 running/paused，没有重置 Time.timeScale → 开局 HUD 显示但人物不动、没怪；按 Esc 触发关闭/恢复才动。
 - 修复：Game.StartRun 开头强制 Time.timeScale=1；GameUI.StartAfterLoading 在 StartRun 后关掉残留 tabPanel/loadingRoot 并再次 Time.timeScale=1；ShowHud 显示 HUD 时若单机残留 tabPanel 就 SetTabPanel(false)，并在 running && !paused && !gate.active 时强制 Time.timeScale=1。
+
+## 2026-12-27 真正根因：单机开局 0.3 秒后自己触发“掉线暂停”
+- 上轮只重置 timeScale 无效。真正原因：新加的队友掉线检测没有判断 mode，单机也满足 net.connected=false → 开局 runTime>0.3 时误走断线分支：running=false、paused=true、timeScale=0（单机又不进入 host/client 子分支），所以前 0.3 秒能动然后突然卡死；按 Esc 调 TogglePause 又恢复，disconnectNotified=true 后不再触发。
+- 修复：Game.Update 断线检测条件加 (mode == GameMode.Host || mode == GameMode.Client)，单机不执行断线暂停。
+- 探针实测 StartRun(Single) 后 0.4/0.7/1.1/1.4 秒：run=True paused=False timeScale=1 runTime 0.38→1.59，敌人 1→2 正常刷新。此前的 timeScale=1 重置保留作为额外保险。
