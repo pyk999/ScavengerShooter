@@ -82,6 +82,7 @@ namespace Scavenger
         readonly HashSet<int> _ghostSeen = new HashSet<int>();
         readonly List<int> _ghostRemove = new List<int>();
         int nextNetEnemyId = 0;
+        int nextNetDropId;
         public readonly List<Drop> activeDrops = new List<Drop>();
 
         // 震屏
@@ -701,15 +702,61 @@ namespace Scavenger
         public void SpawnEnemyProjectile(Vector2 pos, Vector2 dir, float dmg, string bulletKey = null)
         {
             var p = poolProjectiles.Get();
-            p.Launch(pos, dir, 320f, dmg, bulletKey);
+            Vector2 vdir = dir.sqrMagnitude > 0.0001f ? dir.normalized : Vector2.right;
+            p.Launch(pos, vdir, 320f, dmg, bulletKey);
+            if (mode == GameMode.Host && net != null && net.connected && net.partnerJoined)
+                net.SendEnemyProjectile(pos, vdir, 320f, dmg, bulletKey);
+        }
+
+        // 客机：主机广播来的敌方弹幕 → 本地只做表现的 ghost 弹（穿过玩家时播对应命中特效并回收，不扣血）
+        public void SpawnNetProjectile(Vector2 pos, Vector2 dir, float speed, float dmg, string bulletKey)
+        {
+            if (mode != GameMode.Client) return;
+            var p = poolProjectiles.Get();
+            p.Launch(pos, dir, speed, dmg, bulletKey);
+            p.ghost = true;
         }
 
         public void SpawnDrop(DropType t, Vector2 pos, int value = -1)
         {
             var d = poolDrops.Get();
-            d.Init(t, pos, new Vector2(rng.Next(-80, 81), rng.Next(20, 120)));
+            Vector2 vel = new Vector2(rng.Next(-80, 81), rng.Next(20, 120));
+            d.Init(t, pos, vel);
             if (value > 0) d.value = value;   // 金币量按怪物平衡表的 coin 列传入
             if (!activeDrops.Contains(d)) activeDrops.Add(d);
+            if (mode == GameMode.Host && net != null && net.connected && net.partnerJoined)
+            {
+                d.netId = ++nextNetDropId;
+                net.SendDrop(d.netId, (int)t, pos, vel, d.value, d.blessingId, d.curseId);
+            }
+        }
+
+        // 客机：按主机广播生成表现用掉落物（ghost 不被本地结算；磁吸/拾取/音效由本地表现，奖励看快照）
+        public void SpawnNetDrop(int id, int type, float x, float y, float vx, float vy, int value, string blessId, string curseId)
+        {
+            if (mode != GameMode.Client) return;
+            var d = poolDrops.Get();
+            d.Init((DropType)type, new Vector2(x, y), new Vector2(vx, vy));
+            d.netId = id;
+            if (value > 0) d.value = value;
+            d.ApplyNetIds(blessId, curseId);
+            d.ghost = true;
+            if (!activeDrops.Contains(d)) activeDrops.Add(d);
+        }
+
+        // 客机：主机掉落的祝福/诅咒被拾取并结算完成 → 客机本地同步 stats 与特效
+        public void OnRemoteDropBless(int playerId, string blessingId, bool curse)
+        {
+            if (mode != GameMode.Client) return;
+            var def = BlessingLibrary.Get(blessingId);
+            if (def == null) return;
+            foreach (var p in players)
+            {
+                if (p == null || p.stats == null || p.playerId != playerId) continue;
+                if (curse) p.stats.ApplyCurse(def); else p.stats.AddBlessing(def);
+                PlayPickStatusFx(p, curse);
+                Notify("「" + p.displayName + "」" + (curse ? "中了诅咒：" : "获得祝福：") + def.name);
+            }
         }
 
         public void OnEnemyKilled(Enemy e, int attackerId, float lifeSteal, bool crit)
@@ -1776,6 +1823,7 @@ namespace Scavenger
     {
         public Vector2 velocity;
         public float damage;
+        public bool ghost;      // 客机表现弹
         float lifetime = 4f;
         SpriteRenderer sr;
         string currentKey;
@@ -1784,6 +1832,7 @@ namespace Scavenger
         public void Launch(Vector2 pos, Vector2 dir, float speed, float dmg, string bulletKey = null)
         {
             transform.position = pos;
+            ghost = false;
             velocity = dir * speed;
             damage = dmg;
             lifetime = 4f;
@@ -1817,6 +1866,22 @@ namespace Scavenger
         void OnTriggerEnter2D(Collider2D other)
         {
             var pl = other.GetComponent<Player>();
+            if (ghost)
+            {
+                if (pl != null && pl.stats.Alive)
+                {
+                    var gg = Game.Instance;
+                    if (gg != null && gg.fx != null)
+                    {
+                        if (currentKey == "bullet_spore") gg.fx.SpawnBurst("fx_spore_puff", transform.position, 1f, 1.15f, 0.30f, false);
+                        else if (currentKey == "bullet_fire" || currentKey == "bullet_ember") gg.fx.SpawnBurst("fx_flame_puff", transform.position, 1f, 1.15f, 0.35f, true);
+                        else if (currentKey == "bullet_rock") gg.fx.SpawnBurst("fx_rock_warn", transform.position, 0.5f, 1.0f, 0.3f, false);
+                        else gg.fx.SpawnBurst("fx_hit_spark", transform.position, 0.6f, 1.1f, 0.25f, true);
+                    }
+                    Game.Instance.poolProjectiles.Release(this);
+                }
+                return;
+            }
             if (pl != null && pl.stats.Alive)
             {
                 pl.OnHit(damage, -1, out _);

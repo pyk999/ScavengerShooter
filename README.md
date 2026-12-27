@@ -109,3 +109,8 @@ Unity 2D 像素风俯视角/横屏射击肉鸽小游戏：黄昏荒野拾荒者�
 - 发现并补上的客机差距：score/totalKills 只存在主机；客机金币/个人击杀/等级经验不同步 → 扩展 snap 包：顶层 sc/tk；每名玩家行追加 kills/coins/level/currentExp/expToNext，客机 ApplyHostSnapshot 应用；客机本地受伤（快照 hp 降低）时补 TriggerHit + hurt 音效；主机击杀怪物时新增 deathfx 消息，客机播 fx_monster_death + 白粒子 + hit 音效。
 - 复测：host score=50 kills=1；client score=50 kills=1 一致，客机自身经验/金币保持由主机记录的 guest 数值（自己未击杀时为 0 属正确）。
 - 探针见 README 说明；临时 probe/测试包已删除。
+
+## 2026-12-27 深夜：客机继续补齐主机才有的内容
+- 掉落物同步：主机 SpawnDrop 赋 netId 并广播 drop（type/x/y/vx/vy/value/祝福诅咒id）；客机 SpawnNetDrop 用 Drop.Init + ghost=true 复刻视觉（图标/抛物线/悬停/磁吸/自动飞向玩家）；ghost 掉落物被本地拾取时只播放 pickup 音并回收，不结算、不发网络包（奖励由主机结算后快照回传）。若掉落的是祝福/诅咒，主机结算后另发 dropbless，客机本地 ApplyCurse/AddBlessing + 选择特效，保持一致。
+- 敌方弹幕同步：主机 SpawnEnemyProjectile 同时广播 proj（位置/方向/速度/伤害/弹种）；客机 SpawnNetProjectile 生成 ghost EnemyProjectile 镜像飞行、按同弹种命中玩家时播对应孢子雾/火焰/落石/火花特效并回收，不扣血（血量快照权威）。Boss/精英/萨满的子弹现在在客机也看得到。
+- 客机本地承伤反馈：快照血量下降 → rig.TriggerHit + hurt 音效；击杀死亡 fx 已通过 deathfx 同步。

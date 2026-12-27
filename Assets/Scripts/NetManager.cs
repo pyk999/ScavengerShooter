@@ -471,6 +471,26 @@ namespace Scavenger
             Send("{\"type\":\"ev\",\"k\":\"" + k + "\"}");
         }
 
+        // 主机 → 客机：掉落物生成（客机端为只做表现的 ghost 掉落物，奖励仍由主机结算）
+        public void SendDrop(int netId, int type, Vector2 pos, Vector2 vel, int value, string blessId, string curseId)
+        {
+            if (!isHost || !connected) return;
+            Send("{\"type\":\"drop\",\"id\":" + netId + ",\"t\":" + type + ",\"x\":" + F1(pos.x) + ",\"y\":" + F1(pos.y) +
+                 ",\"vx\":" + F1(vel.x) + ",\"vy\":" + F1(vel.y) + ",\"val\":" + value + ",\"b\":\"" + (blessId ?? "") + "\",\"c\":\"" + (curseId ?? "") + "\"}");
+        }
+        // 主机 → 客机：掉落的祝福/诅咒被拾取并生效（客机本地补上对应 stats 与特效）
+        public void SendDropBless(int playerId, string blessingId, bool curse)
+        {
+            if (!isHost || !connected) return;
+            Send("{\"type\":\"dropbless\",\"p\":" + playerId + ",\"id\":\"" + blessingId + "\",\"curse\":" + (curse ? 1 : 0) + "}");
+        }
+        // 主机 → 客机：敌方弹幕（Boss/精英/萨满子弹）在客机端镜像飞行 + 命中特效
+        public void SendEnemyProjectile(Vector2 pos, Vector2 dir, float speed, float dmg, string bulletKey)
+        {
+            if (!isHost || !connected) return;
+            Send("{\"type\":\"proj\",\"x\":" + F1(pos.x) + ",\"y\":" + F1(pos.y) + ",\"dx\":" + dir.x.ToString("0.###", CultureInfo.InvariantCulture) + ",\"dy\":" + dir.y.ToString("0.###", CultureInfo.InvariantCulture) +
+                 ",\"sp\":" + F1(speed) + ",\"dmg\":" + F1(dmg) + ",\"k\":\"" + (bulletKey ?? "") + "\"}");
+        }
         // 主机 → 客机：怪物击杀消散特效（客机镜像怪被快照回收前先播死亡碎点/粒子）
         public void SendDeathFx(Vector2 pos, bool boss)
         {
@@ -591,6 +611,18 @@ namespace Scavenger
                 case "deathfx":
                     if (!isHost && Game.Instance != null)
                         Game.Instance.OnRemoteDeathFx(ToF(d["x"]), ToF(d["y"]), ToL(d.ContainsKey("boss") ? d["boss"] : 0) != 0);
+                    break;
+                case "drop":
+                    if (!isHost && Game.Instance != null)
+                        Game.Instance.SpawnNetDrop((int)ToL(d["id"]), (int)ToL(d["t"]), ToF(d["x"]), ToF(d["y"]), ToF(d["vx"]), ToF(d["vy"]), (int)ToL(d["val"]), d["b"] as string, d["c"] as string);
+                    break;
+                case "dropbless":
+                    if (!isHost && Game.Instance != null)
+                        Game.Instance.OnRemoteDropBless((int)ToL(d["p"]), d["id"] as string, ToL(d.ContainsKey("curse") ? d["curse"] : 0) != 0);
+                    break;
+                case "proj":
+                    if (!isHost && Game.Instance != null)
+                        Game.Instance.SpawnNetProjectile(new Vector2(ToF(d["x"]), ToF(d["y"])), new Vector2(ToF(d["dx"]), ToF(d["dy"])), ToF(d["sp"]), ToF(d["dmg"]), d["k"] as string);
                     break;
             }
         }

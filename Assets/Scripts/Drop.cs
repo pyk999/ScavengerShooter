@@ -12,6 +12,8 @@ namespace Scavenger
         public int value;
         public float lifetime = 30f;
         public bool magnetic;
+        public bool ghost;          // 客机：只做表现（奖励由主机权威结算/快照回传）
+        public int netId;
         public float hoverPhase;
         float settleTimer;   // 圈外静止计时：0.5 秒后起飞
         float flySpeed;      // 飞行速度（加速度累加）
@@ -36,6 +38,7 @@ namespace Scavenger
         public void Init(DropType t, Vector2 pos, Vector2 vel)
         {
             type = t;
+            ghost = false;
             transform.position = pos;
             lifetime = 30f;
             magnetic = false;
@@ -76,6 +79,13 @@ namespace Scavenger
         // 祝福/诅咒掉落的具体 id（Init 时预 roll，拾取时使用）
         public string blessingId;
         public string curseId;
+
+        // 客机：应用主机同步来的祝福/诅咒 id，并换成对应图标
+        public void ApplyNetIds(string bId, string cId)
+        {
+            if (!string.IsNullOrEmpty(bId)) { blessingId = bId; var s = BlessingIcon(BlessingLibrary.IconName(bId)); if (s != null) sr.sprite = s; }
+            if (!string.IsNullOrEmpty(cId)) { curseId = cId; var s = BlessingIcon(BlessingLibrary.IconName(cId)); if (s != null) sr.sprite = s; }
+        }
 
         // 祝福/诅咒图标缓存（图集 image48-69）
         static readonly Dictionary<string, Sprite> blessIconCache = new Dictionary<string, Sprite>();
@@ -154,6 +164,14 @@ namespace Scavenger
 
         public void TryPickup(Player p)
         {
+            if (ghost)
+            {
+                // 客机表现用掉落物：本地只播放拾取音并回收，不结算奖励、不发网络包
+                if (Game.Instance.sfx != null) Game.Instance.sfx.Play(Game.Instance.sfx.pickup);
+                Game.Instance.activeDrops.Remove(this);
+                Game.Instance.poolDrops.Release(this);
+                return;
+            }
             // 同步拾取事件（双人模式下由拾取方同步给对方）
             if (Game.Instance.net != null && Game.Instance.net.connected && p.isLocal)
                 Game.Instance.net.SendPickup(p.playerId, type.ToString().ToLowerInvariant());
@@ -179,6 +197,8 @@ namespace Scavenger
                     if (b == null) b = BlessingLibrary.RollBlessing(Game.Instance.rng);
                     Game.Instance.GainBlessing(p, b);   // 同种叠层 / 满 8 种时弹替换界面
                     Game.Instance.sfx.Play(Game.Instance.sfx.bless);
+                    if (Game.Instance.mode == GameMode.Host && Game.Instance.net != null && Game.Instance.net.connected)
+                        Game.Instance.net.SendDropBless(p.playerId, b.id, false);
                     break;
                 case DropType.Curse:
                     var c = BlessingLibrary.Get(string.IsNullOrEmpty(curseId) ? "curse_blood" : curseId);
@@ -186,6 +206,8 @@ namespace Scavenger
                     p.stats.ApplyCurse(c);
                     Game.Instance.Notify("「" + p.displayName + "」中了诅咒：" + c.name);
                     Game.Instance.sfx.Play(Game.Instance.sfx.curse);
+                    if (Game.Instance.mode == GameMode.Host && Game.Instance.net != null && Game.Instance.net.connected)
+                        Game.Instance.net.SendDropBless(p.playerId, c.id, true);
                     break;
                 case DropType.Heal:
                     p.stats.Heal(p.stats.maxHp * 0.25f);
