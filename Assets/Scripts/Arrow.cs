@@ -94,6 +94,30 @@ namespace Scavenger
             transform.position = p;
             lifetime -= Time.deltaTime;
 
+            // 客机本地表现箭：ghost 敌人的碰撞体被禁用了，用距离检测补打击特效（不扣血、不结算，扣血仍由主机权威）
+            var gcl = Game.Instance;
+            if (gcl != null && gcl.mode == GameMode.Client)
+            {
+                Vector2 pp = p; float hitR2 = 28f * 28f;
+                for (int gi = 0; gi < gcl.activeEnemies.Count; gi++)
+                {
+                    var ge = gcl.activeEnemies[gi];
+                    if (ge == null || !ge.ghost || !ge.gameObject.activeSelf || ge.hp <= 0f) continue;
+                    int gid = ge.GetInstanceID();
+                    if (hitSet.Contains(gid)) continue;
+                    Vector2 ep = (Vector2)ge.transform.position;
+                    if ((ep - pp).sqrMagnitude > hitR2) continue;
+                    hitSet.Add(gid);
+                    if (gcl.fx != null)
+                    {
+                        gcl.fx.SpawnHitFlash("fx_monster_hit", ep, 0.10f);
+                        gcl.fx.SpawnBurst(isCrit ? "fx_crit_burst" : "fx_hit_spark", ep, 0.55f, 1.15f, 0.25f, true);
+                    }
+                    ge.PlayGhostHitVisual(isCrit);
+                    if (pierceRemaining <= 0) { lifetime = 0f; break; }
+                }
+            }
+
             // 拖尾特效（挂在箭尾，跟随箭矢，低频生成避免刷屏）
             var g = Game.Instance;
             if (g != null && g.fx != null)

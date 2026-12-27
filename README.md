@@ -114,3 +114,9 @@ Unity 2D 像素风俯视角/横屏射击肉鸽小游戏：黄昏荒野拾荒者�
 - 掉落物同步：主机 SpawnDrop 赋 netId 并广播 drop（type/x/y/vx/vy/value/祝福诅咒id）；客机 SpawnNetDrop 用 Drop.Init + ghost=true 复刻视觉（图标/抛物线/悬停/磁吸/自动飞向玩家）；ghost 掉落物被本地拾取时只播放 pickup 音并回收，不结算、不发网络包（奖励由主机结算后快照回传）。若掉落的是祝福/诅咒，主机结算后另发 dropbless，客机本地 ApplyCurse/AddBlessing + 选择特效，保持一致。
 - 敌方弹幕同步：主机 SpawnEnemyProjectile 同时广播 proj（位置/方向/速度/伤害/弹种）；客机 SpawnNetProjectile 生成 ghost EnemyProjectile 镜像飞行、按同弹种命中玩家时播对应孢子雾/火焰/落石/火花特效并回收，不扣血（血量快照权威）。Boss/精英/萨满的子弹现在在客机也看得到。
 - 客机本地承伤反馈：快照血量下降 → rig.TriggerHit + hurt 音效；击杀死亡 fx 已通过 deathfx 同步。
+
+## 2026-12-27 修复反馈
+- 客机命中表现改为双保险：客机本地箭矢在 Arrow.Update 中按距离检测 ghost 敌人（其碰撞体被禁用，不能靠 OnTriggerEnter2D），命中即本地生成 fx_monster_hit + fx_hit_spark / fx_crit_burst，并调用 Enemy.PlayGhostHitVisual 闪白弹缩；不扣血不结算。主机 hit 消息仍保留用于兜底/补另一侧命中。
+- 账号云互通：登录失败不再只在「账号不存在」时查云；本机账号存在但密码/存档是旧版本时也走 PlayFab 验证；ImportCloudAccount 验证云端密码哈希后直接用云端完整账号覆盖本机旧账号并写回 users.json。管理员 user 也已备份。
+- 翅膀翼根从身体内侧移到左右外缘：岚/梅 左12/右89 y42、砚 左10/右91 y41、影 左11/右90 y41；翼面比例 0.47~0.49；扇动幅度降到飞行 6° / 地面 3°，翼根仍是 body 固定子节点。
+- 之前存档自动备份（users_autobackup.json）只是同一台电脑的本地兜底，不是跨电脑同步；跨电脑只能用 PlayFab 云端账号备份（需原电脑用新版登录一次让云端更新）。

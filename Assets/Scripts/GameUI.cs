@@ -616,11 +616,11 @@ namespace Scavenger
             if (loginMsg != null) loginMsg.text = "";
             string err;
             if (UserDatabase.Login(loginAccountInput.text, loginPasswordInput.text, out err)) AfterLogin();
-            else if (err != null && err.Contains("不存在"))
+            else if (err != null && !err.StartsWith("请输入"))
             {
-                // 本机没有该账号 → 用 PlayFab 云账号备份跨电脑登录（验证云端密码哈希后导入本机）
+                // 本机没有账号 / 本机旧密码与云端不一致：都尝试 PlayFab 云端账号（校验云端密码哈希后导入并覆盖本机旧存档）
                 string u = loginAccountInput.text, p = loginPasswordInput.text;
-                if (loginMsg != null) loginMsg.text = "本机没有这个账号，正在从云端查找…";
+                if (loginMsg != null) loginMsg.text = "正在从云端查找并验证账号…";
                 PlayFabAccountService.TryCloudLogin(u, p, (ok, msg) =>
                 {
                     if (ok) AfterLogin();

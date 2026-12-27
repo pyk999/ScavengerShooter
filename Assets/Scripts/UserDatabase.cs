@@ -187,11 +187,11 @@ namespace Scavenger
             var local = db.users.Find(u => u.username == username);
             if (local != null)
             {
-                Current = local;
-                error = null;
-                return true;
+                // 云账号密码已校验通过：用云端完整账号覆盖本机旧账号（进度/金币/解锁以云端为准），再写回本地
+                int idx = db.users.IndexOf(local);
+                db.users[idx] = acc;
             }
-            db.users.Add(acc);
+            else db.users.Add(acc);
             SaveToDisk();
             Current = acc;
             return true;

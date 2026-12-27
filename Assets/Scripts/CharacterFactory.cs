@@ -346,10 +346,10 @@ namespace Scavenger
         {
             // x = 左翼根所在上背左侧像素；右翼根 = 101 - x（关于脊柱中线 50.5 对称）
             // 两只翅膀各自独立挂在背部左右两侧肩胛，翼根不再共用中心点
-            { "lan",  new Vector3(24.0f, 43f, 0.48f) },   // 岚：左 24 / 右 77 —— 上背外侧肩胛，羽翼从身体两侧展开
-            { "mei",  new Vector3(24.0f, 43f, 0.50f) },   // 梅：左 24 / 右 77
-            { "yan",  new Vector3(22.0f, 42f, 0.48f) },   // 砚：左 22 / 右 79
-            { "ying", new Vector3(23.0f, 42f, 0.50f) },   // 影：左 23 / 右 78
+            { "lan",  new Vector3(12.0f, 42f, 0.47f) },   // 岚：左 12 / 右 89 —— 正好在人物躯干左右边缘外侧
+            { "mei",  new Vector3(12.0f, 42f, 0.49f) },   // 梅：左 12 / 右 89
+            { "yan",  new Vector3(10.0f, 41f, 0.47f) },   // 砚：左 10 / 右 91
+            { "ying", new Vector3(11.0f, 41f, 0.49f) },   // 影：左 11 / 右 90
         };
 
         static Sprite LoadWingSprite(string path, Vector2 pivotNorm)
