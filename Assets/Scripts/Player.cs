@@ -32,6 +32,7 @@ namespace Scavenger
         public float skillCdMax = 5f;     // 冷却上限（HUD 显示用）
         float dashTimer;                  // 冲刺剩余时间
         Vector2 dashDir;
+        float dashFaceLock;               // 冲刺/瞬步后短时间锁定朝向为冲刺方向（避免烈焰冲刺中松开右键立刻被背后的怪拉反朝向）
         float dashSpeed;
         float skillInvuln;                // 技能无敌时间
         float barrierTimer;               // 砚 · 磐石壁垒：减伤剩余
@@ -58,7 +59,7 @@ namespace Scavenger
             displayName = name;
             isLocal = local;
             stats = new PlayerStats(id, name, characterDef);
-            skillCd = 0f; dashTimer = 0f; skillInvuln = 0f; barrierTimer = 0f; trailSpawnTimer = 0f;
+            skillCd = 0f; dashTimer = 0f; dashFaceLock = 0f; skillInvuln = 0f; barrierTimer = 0f; trailSpawnTimer = 0f;
             if (characterDef != null) skillCdMax = characterDef.skillCooldown;
             rig = CharacterFactory.BuildArcher(name, characterDef, out var root);
             rig.transform.SetParent(transform, false);
@@ -99,6 +100,7 @@ namespace Scavenger
             UpdateStatusAuraFx();
 
             if (respawnInvuln > 0f) respawnInvuln -= Time.deltaTime;
+            if (dashFaceLock > 0f) dashFaceLock -= Time.deltaTime;
             if (skillCd > 0f) skillCd -= Time.deltaTime;
             if (skillInvuln > 0f) skillInvuln -= Time.deltaTime;
             if (barrierTimer > 0f) barrierTimer -= Time.deltaTime;
@@ -162,10 +164,14 @@ namespace Scavenger
             }
 
             // 骨骼动画驱动
-            bool moving = inputMove.sqrMagnitude > 0.01f;
+            bool moving = inputMove.sqrMagnitude > 0.01f || dashTimer > 0f;
             var poseTarget = FindFireTarget();
-            // 转向：只要按住方向键就立刻朝移动方向（左右）；站定不动时才用瞄准目标的朝向
-            float aimX = Mathf.Abs(inputMove.x) > 0.01f ? inputMove.x
+            // 转向：冲刺/瞬步中及刚结束的短时间内，严格朝向冲刺方向（否则松开方向键后会被背后的敌人拉成反向，烈焰冲刺看起来“往右冲却朝左”）；其余按住方向键朝移动方向，站定不动时才瞄准目标
+            float aimX;
+            if (dashTimer > 0f || dashFaceLock > 0f)
+                aimX = Mathf.Abs(dashDir.x) > 0.01f ? dashDir.x : facedX;
+            else
+                aimX = Mathf.Abs(inputMove.x) > 0.01f ? inputMove.x
                        : (poseTarget != null ? ((Vector2)poseTarget.transform.position - (Vector2)transform.position).x : inputMove.x);
             if (Mathf.Abs(aimX) > 0.01f) facedX = Mathf.Sign(aimX);
             // 只有射程内有目标、且快要射出时才抬弓拉弦（无目标时保持收弓待机姿态）
@@ -361,10 +367,10 @@ namespace Scavenger
             switch (c.id)
             {
                 case CharacterId.Lan:      // 疾风步：朝方向瞬步冲刺 + 短无敌
-                    dashDir = dir; dashSpeed = Mathf.Max(760f, stats.MoveSpeed * 3.2f); dashTimer = 0.22f; skillInvuln = 0.30f;
+                    dashDir = dir; dashSpeed = Mathf.Max(760f, stats.MoveSpeed * 3.2f); dashTimer = 0.22f; skillInvuln = 0.30f; dashFaceLock = 0.38f;
                     break;
                 case CharacterId.Mei:      // 烈焰冲刺：冲刺 + 沿路火焰地带
-                    dashDir = dir; dashSpeed = Mathf.Max(700f, stats.MoveSpeed * 2.8f); dashTimer = 0.24f; skillInvuln = 0.22f; trailSpawnTimer = 0f;
+                    dashDir = dir; dashSpeed = Mathf.Max(700f, stats.MoveSpeed * 2.8f); dashTimer = 0.24f; skillInvuln = 0.22f; trailSpawnTimer = 0f; dashFaceLock = 0.42f;
                     break;
                 case CharacterId.Yan:      // 磐石壁垒：1.2 秒减伤 60% + 震退周围敌人
                     barrierTimer = 1.2f; skillInvuln = 0.25f;

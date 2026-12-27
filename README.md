@@ -167,3 +167,7 @@ Unity 2D 像素风俯视角/横屏射击肉鸽小游戏：黄昏荒野拾荒者�
 - 修复：bodyGo.localScale.x = 74.5/101 * bulkX，bulkX：岚1.0、梅1.17、砚1.08、影1.14；高度不变、保留各自画风。
 - 翼根锚点仍按 torso 像素坐标并随 body 一起缩放；wing compX=1/body.localScale.x 仍自动保持翼面大小，不受横向加宽影响。
 - 已用离线 PNG 对比预览比例；最终包编译冒烟验证。
+
+## 2026-12-28 修复：烈焰冲刺往右但人物朝左
+- 原因：冲刺期间/结束瞬间若松开右键，Player.Update 的 AimX 回退到自动瞄准最近敌人（背后敌人 x<0）→ 人物翻面朝左，但 dashDir/火焰带仍朝右。
+- 修复：新增 dashFaceLock；Lan/Mei 瞬步/冲刺时设 0.38/0.42s，期间（dashTimer>0 || dashFaceLock>0）aimX 强制取 dashDir.x；冲刺中 moving 也视为 true（保持跑姿态）；facedX 同步为冲刺方向。冲刺结束后才恢复正常的“按住方向键→移动方向，站定→瞄准目标”规则。
