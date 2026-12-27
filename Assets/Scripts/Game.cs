@@ -754,8 +754,10 @@ namespace Scavenger
             else if (r < blessChance + curseChance + GameConfig.HealChance + GameConfig.CoinChance) SpawnDrop(DropType.Coin, pos, e.coinReward);
             else SpawnDrop(DropType.Xp, pos);
 
-            // 特效：怪物死亡消散（碎点上扬）
+            // 特效：怪物死亡消散（碎点上扬）；联机主机同步给客机播同样死亡特效
             if (fx != null) fx.SpawnDeath("fx_monster_death", (Vector2)e.transform.position);
+            if (mode == GameMode.Host && net != null && net.connected && net.partnerJoined)
+                net.SendDeathFx((Vector2)e.transform.position, e.isBoss);
 
             // 粒子 + 音效
             SpawnParticles(pos, Color.white, 6);
@@ -1592,6 +1594,8 @@ namespace Scavenger
         {
             if (mode != GameMode.Client || waitingForPartner) return;
             int w = d.ContainsKey("w") ? SnapI(d["w"]) : 0;
+            if (d.ContainsKey("sc")) score = SnapI(d["sc"]);
+            if (d.ContainsKey("tk")) totalKills = SnapI(d["tk"]);
             if (w > 0 && waves != null)
             {
                 waves.wave = w;
@@ -1615,10 +1619,28 @@ namespace Scavenger
                     foreach (var q in players) if (q != null && q.playerId == pid) { pl = q; break; }
                     if (pl == null || pl.stats == null) continue;
                     pl.stats.maxHp = Mathf.Max(1f, mhp);
+                    // 分数/击杀/个人击杀金币经验从主机快照同步（客机不再显示 0 分 0 金币 / 不升级）
+                    if (row.Count >= 11)
+                    {
+                        pl.stats.kills = SnapI(row[6]);
+                        pl.stats.coins = SnapI(row[7]);
+                        if (pl.stats.expSystem != null)
+                        {
+                            pl.stats.expSystem.level = Mathf.Clamp(SnapI(row[8]), 1, PlayerExp.MaxLevel);
+                            pl.stats.expSystem.currentExp = Mathf.Max(0, SnapI(row[9]));
+                            pl.stats.expSystem.expToNext = Mathf.Max(1, SnapI(row[10]));
+                        }
+                    }
                     if (pl.isLocal)
                     {
+                        float oldHp = pl.stats.hp;
                         pl.stats.hp = Mathf.Clamp(hp, 0f, pl.stats.maxHp);   // 本地血量由主机说了算（倒地/被救都会同步过来）
                         pl.stats.shield = sh;
+                        if (hp < oldHp - 0.5f && hp > 0f)
+                        {
+                            if (pl.rig != null) pl.rig.TriggerHit();
+                            if (sfx != null) sfx.Play(sfx.hurt);
+                        }
                     }
                     else
                     {
@@ -1685,6 +1707,16 @@ namespace Scavenger
                     netGhosts.Remove(id);
                 }
             }
+        }
+
+        // 客机收到主机同步的怪物死亡特效：死亡碎点 + 白色粒子 + 音效
+        public void OnRemoteDeathFx(float x, float y, bool boss)
+        {
+            if (mode != GameMode.Client) return;
+            Vector2 p = new Vector2(x, y);
+            if (fx != null) fx.SpawnDeath("fx_monster_death", p);
+            SpawnParticles(p, Color.white, boss ? 12 : 6);
+            if (sfx != null) sfx.Play(sfx.hit);
         }
 
         // 客机收到主机命中特效：受击爆点 + 火花（暴击则爆星），让客机也能看到自己/队友的命中反馈

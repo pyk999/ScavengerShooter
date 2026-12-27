@@ -102,3 +102,10 @@ Unity 2D 像素风俯视角/横屏射击肉鸽小游戏：黄昏荒野拾荒者�
 ## 2026-12-27 登录页退出游戏
 - BuildLogin 新增「退出游戏」按钮（340×46，位于注册/忘记密码文字链下方、版本号上方，使用游客次按钮同款羊皮纸深棕描边素材）。
 - 点击 OnLoginExitClick：保存 PlayerPrefs → 独立版 Application.Quit() 关闭进程；Unity 编辑器内则 EditorApplication.isPlaying=false 结束播放，便于测试。
+
+## 2026-12-27 晚：真实双实例联机测试（host + client 同机双开）
+- 用自动化探针本机同开 host/client 两进程，真实走局域网 TCP/UDP 握手：host 选岚、client 选梅，结果 chars=[0:Lan localHost, 1:Mei localClient] 正确；客机 joinCode ok。
+- 实测通过：暂停同步（host TogglePause → 客机 running=False 同时冻结；恢复同步）、祝福门同步（host TriggerMilestoneBlessing → 客机 gate active 且冻结；客机 ChooseBlessing(1)、host ChooseBlessing(0)，双方都选完后 host/client 均 running=True 且各自 bless=1）。
+- 发现并补上的客机差距：score/totalKills 只存在主机；客机金币/个人击杀/等级经验不同步 → 扩展 snap 包：顶层 sc/tk；每名玩家行追加 kills/coins/level/currentExp/expToNext，客机 ApplyHostSnapshot 应用；客机本地受伤（快照 hp 降低）时补 TriggerHit + hurt 音效；主机击杀怪物时新增 deathfx 消息，客机播 fx_monster_death + 白粒子 + hit 音效。
+- 复测：host score=50 kills=1；client score=50 kills=1 一致，客机自身经验/金币保持由主机记录的 guest 数值（自己未击杀时为 0 属正确）。
+- 探针见 README 说明；临时 probe/测试包已删除。

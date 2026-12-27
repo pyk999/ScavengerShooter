@@ -419,7 +419,8 @@ namespace Scavenger
             var g = Game.Instance;
             if (g == null || !isHost || !connected || !partnerJoined || g.waves == null) return;
             var sb = new StringBuilder(1024);
-            sb.Append("{\"type\":\"snap\",\"w\":").Append(g.waves.wave > 0 ? g.waves.wave : 1);
+            sb.Append("{\"type\":\"snap\",\"w\":").Append(g.waves.wave > 0 ? g.waves.wave : 1)
+              .Append(",\"sc\":").Append(g.score).Append(",\"tk\":").Append(g.totalKills);
             sb.Append(",\"ps\":[");
             bool first = true;
             if (g.players != null)
@@ -435,6 +436,11 @@ namespace Scavenger
                       .Append(',').Append(F1(p.stats.shield))
                       .Append(',').Append(F1(p.transform.position.x))
                       .Append(',').Append(F1(p.transform.position.y))
+                      .Append(',').Append(p.stats.kills)
+                      .Append(',').Append(p.stats.coins)
+                      .Append(',').Append(p.stats.expSystem != null ? p.stats.expSystem.level : 1)
+                      .Append(',').Append(p.stats.expSystem != null ? p.stats.expSystem.currentExp : 0)
+                      .Append(',').Append(p.stats.expSystem != null ? p.stats.expSystem.expToNext : 30)
                       .Append(']');
                 }
             }
@@ -465,6 +471,12 @@ namespace Scavenger
             Send("{\"type\":\"ev\",\"k\":\"" + k + "\"}");
         }
 
+        // 主机 → 客机：怪物击杀消散特效（客机镜像怪被快照回收前先播死亡碎点/粒子）
+        public void SendDeathFx(Vector2 pos, bool boss)
+        {
+            if (!isHost || !connected) return;
+            Send("{\"type\":\"deathfx\",\"x\":" + F1(pos.x) + ",\"y\":" + F1(pos.y) + ",\"boss\":" + (boss ? 1 : 0) + "}");
+        }
         // 主机 → 客机：命中瞬间特效（客机没有本地命中判定，需要这份显式反馈）
         public void SendHitFx(Vector2 pos, bool crit)
         {
@@ -575,6 +587,10 @@ namespace Scavenger
                 case "hit":
                     if (!isHost && Game.Instance != null)
                         Game.Instance.OnRemoteHitFx(ToF(d["x"]), ToF(d["y"]), d.ContainsKey("crit") && d["crit"] is bool && (bool)d["crit"]);
+                    break;
+                case "deathfx":
+                    if (!isHost && Game.Instance != null)
+                        Game.Instance.OnRemoteDeathFx(ToF(d["x"]), ToF(d["y"]), ToL(d.ContainsKey("boss") ? d["boss"] : 0) != 0);
                     break;
             }
         }
