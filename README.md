@@ -146,3 +146,11 @@ Unity 2D 像素风俯视角/横屏射击肉鸽小游戏：黄昏荒野拾荒者�
   | 高(5) | 42 颗，更大更亮 | 100% | 4x |
 - 新增 Core/QualityAmbient.cs（RuntimeInitializeOnLoad，画世界层 sortingOrder16，屏幕 UI 之下）：设置页切换画质时 ForceRefresh → 立即重建数量；飘动/闪烁用 unscaledTime，菜单暂停时也可见。
 - FxManager.Density 由 ApplyQuality 设置，SpawnGhost 对 fx_arrow_trail/fx_echo_ghost/fx_pierce_ghost 按 Density 抽稀（低25%/中60%/高100%），高画质拖尾/残影更足，低画质更省性能。
+
+## 2026-12-28 角色走路动作重做（BoneRig.UpdatePuppet）
+- walkRate：岚14 / 梅10.5 / 砚8.5 / 影10.8；walkPhase 控制整身起伏，pWalk 控制腿臂。
+- 岚：小弹跳 hop=abs(sin)*3.0，前倾 -5.5°+二次呼吸 ±1°，sway ±1.2，步幅 legAmp19/knee28，臂9/15 —— 轻快游侠步。
+- 梅：去掉之前夸张 ±6.5 摇摆；hop=abs(sin)*2.0，半拍缓摆 sway=sin(φ/2)*2.2，倾角 -4.5°±1.8°，legAmp17/knee23/臂7/12；保留火焰沉肩拉弓架势。
+- 砚：重甲踏步 hop=abs(sin)*0.8 - |cos|^4*1.4（落脚压实下沉），sway±0.5，倾角 -2.2°±0.7，legAmp12/knee19/臂3/6 —— 沉稳短步。
+- 影：暗影滑步 hop=1.3+sin(φ/2)*1.1（不落地感轻浮），sway±1.8，倾角 -4.8°±1.2，legAmp15/knee25/臂5/9 —— 飘忽滑行。
+- 整身旋转统一乘 AimX（朝左镜像一致），之前梅的额外 sin 倾角没有乘 AimX 的不对称也修正。

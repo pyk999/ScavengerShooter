@@ -245,14 +245,39 @@ namespace Scavenger
                 {
                     if (IsMoving)
                     {
-                        // 四名角色的走路风格各不相同：岚轻快、梅左右摇摆、砚沉稳、影飘忽
-                        float hopAmp = heroStyle == 1 ? 6.5f : heroStyle == 2 ? 2.6f : heroStyle == 3 ? 7.5f : 5f;
-                        float tilt = heroStyle == 1 ? -12f : heroStyle == 2 ? -3f : heroStyle == 3 ? -5f : -6f;
-                        float hop = Mathf.Abs(Mathf.Sin(walkPhase)) * hopAmp;
-                        // 梅：更明显的火焰舞步——左右摇摆更大，身体跟着步点前后倾
-                        float sway = heroStyle == 1 ? Mathf.Sin(walkPhase * 0.5f) * 6.5f : 0f;
+                        // 四套自然走路：不靠夸张蹦跳，改为各自的步频/重心/摆幅 + 腿臂反相摆动
+                        float sp = Mathf.Sin(walkPhase), cp = Mathf.Cos(walkPhase);
+                        float hop, sway, bodyRot;
+                        if (heroStyle == 0)
+                        {
+                            // 岚 · 轻快游侠步：小跳有弹性、身体前倾、摆动极小，短促利落
+                            hop = Mathf.Abs(sp) * 3.0f;
+                            sway = sp * 1.2f;
+                            bodyRot = -5.5f + Mathf.Sin(walkPhase * 2f) * 1.0f;
+                        }
+                        else if (heroStyle == 1)
+                        {
+                            // 梅 · 火舞步行：慢半拍的从容摆胯 + 轻微后仰，不再大幅左右甩动
+                            hop = Mathf.Abs(sp) * 2.0f;
+                            sway = Mathf.Sin(walkPhase * 0.5f) * 2.2f;
+                            bodyRot = -4.5f + Mathf.Sin(walkPhase * 0.5f) * 1.8f;
+                        }
+                        else if (heroStyle == 2)
+                        {
+                            // 砚 · 重甲踏步：几乎不离地的压实步，落脚时整身下沉重踩，摆动很稳
+                            hop = Mathf.Abs(sp) * 0.8f - Mathf.Pow(Mathf.Abs(cp), 4f) * 1.4f;
+                            sway = sp * 0.5f;
+                            bodyRot = -2.2f + sp * 0.7f;
+                        }
+                        else
+                        {
+                            // 影 · 暗影滑步：脚不落地般轻轻悬浮，上下起伏慢而浅，贴身滑行
+                            hop = 1.3f + Mathf.Sin(walkPhase * 0.5f) * 1.1f;
+                            sway = Mathf.Sin(walkPhase * 0.5f) * 1.8f;
+                            bodyRot = -4.8f + sp * 1.2f;
+                        }
                         bt.localPosition = new Vector3(sway, hop, 0f);
-                        bt.localRotation = Quaternion.Euler(0f, 0f, tilt * AimX + (heroStyle == 1 ? Mathf.Sin(walkPhase) * 4f : 0f));
+                        bt.localRotation = Quaternion.Euler(0f, 0f, bodyRot * AimX);
                     }
                     else
                     {
@@ -465,7 +490,9 @@ namespace Scavenger
                 SetPartZ(wL1, -Mathf.Sin(wingPhase - 0.9f) * amp * 1.15f);
             }
             pMoveBlend = Mathf.MoveTowards(pMoveBlend, IsMoving ? 1f : 0f, dt * 9f);
-            pWalk += dt * (IsMoving ? 12f : 0f);
+            // 每角色不同步频：岚快（14/s）、梅稳（10.5/s）、砚沉（8.5/s）、影飘（10.8/s）
+            float walkRate = heroStyle == 0 ? 14f : heroStyle == 1 ? 10.5f : heroStyle == 2 ? 8.5f : 10.8f;
+            pWalk += dt * (IsMoving ? walkRate : 0f);
             float s = Mathf.Sin(pWalk);
             float br = Mathf.Sin(breathePhase);
             float mv = pMoveBlend;
@@ -484,10 +511,11 @@ namespace Scavenger
                 default: // 影 · 暗影疾射：弓臂近乎打直、后手高拉翻腕，压低身形侧身快射
                     dShF = 6f; dShB = -18f; dElF = 20f; dElB = 40f; dWrF = 12f; dWrB = -14f; dHead = -3f; kneeExtra = 10f; legDrawF = -10f; legDrawB = 8f; break;
             }
-            float legAmp = heroStyle == 1 ? 16f : heroStyle == 2 ? 10f : heroStyle == 3 ? 14f : 13f;
-            float kneeAmp = heroStyle == 1 ? 27f : heroStyle == 2 ? 16f : heroStyle == 3 ? 26f : 24f;
-            float armFAmp = heroStyle == 1 ? 8f : heroStyle == 2 ? 4f : heroStyle == 3 ? 7f : 6f;
-            float armBAmp = heroStyle == 1 ? 14f : heroStyle == 2 ? 8f : heroStyle == 3 ? 11f : 11f;
+            // 走路步幅：岚轻快大步 / 梅从容 / 砚短促沉重 / 影长而轻
+            float legAmp = heroStyle == 0 ? 19f : heroStyle == 1 ? 17f : heroStyle == 2 ? 12f : 15f;
+            float kneeAmp = heroStyle == 0 ? 28f : heroStyle == 1 ? 23f : heroStyle == 2 ? 19f : 25f;
+            float armFAmp = heroStyle == 0 ? 9f : heroStyle == 1 ? 7f : heroStyle == 2 ? 3f : 5f;
+            float armBAmp = heroStyle == 0 ? 15f : heroStyle == 1 ? 12f : heroStyle == 2 ? 6f : 9f;
 
             // ---- 腿：髋摆大腿 + 膝屈小腿；拉弓时叠加各角色专属站桩/沉膝 ----
             float flexL = kneeAmp * Mathf.Clamp01(Mathf.Cos(pWalk)) * mv + kneeExtra * draw;
