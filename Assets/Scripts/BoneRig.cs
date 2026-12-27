@@ -89,7 +89,9 @@ namespace Scavenger
         {
             IsMoving = moving;
             IsDrawing = drawing;
-            AimX = Mathf.Abs(aimX) < 0.01f ? AimX : Mathf.Sign(aimX);
+            // 移动方向最高优先级：只要本帧有左右移动输入，骨骼层就强制朝移动方向（任何瞄准/技能/后摇都不能把正在按 D 向右走的人翻成朝左）
+            if (moving && Mathf.Abs(move.x) > 0.01f) AimX = Mathf.Sign(move.x);
+            else AimX = Mathf.Abs(aimX) < 0.01f ? AimX : Mathf.Sign(aimX);
         }
 
         public void TriggerShoot(float recoil = 0.2f)
