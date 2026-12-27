@@ -120,3 +120,7 @@ Unity 2D 像素风俯视角/横屏射击肉鸽小游戏：黄昏荒野拾荒者�
 - 账号云互通：登录失败不再只在「账号不存在」时查云；本机账号存在但密码/存档是旧版本时也走 PlayFab 验证；ImportCloudAccount 验证云端密码哈希后直接用云端完整账号覆盖本机旧账号并写回 users.json。管理员 user 也已备份。
 - 翅膀翼根从身体内侧移到左右外缘：岚/梅 左12/右89 y42、砚 左10/右91 y41、影 左11/右90 y41；翼面比例 0.47~0.49；扇动幅度降到飞行 6° / 地面 3°，翼根仍是 body 固定子节点。
 - 之前存档自动备份（users_autobackup.json）只是同一台电脑的本地兜底，不是跨电脑同步；跨电脑只能用 PlayFab 云端账号备份（需原电脑用新版登录一次让云端更新）。
+
+## 2026-12-27 修复：开局必须按 Esc 才能动
+- 根因：单机 TAB 面板打开时 SetTabPanel(true) 会把 Time.timeScale 置 0；Close 恢复 1。若上一局 TAB 未关闭/直接重开，StartRun 只重置 running/paused，没有重置 Time.timeScale → 开局 HUD 显示但人物不动、没怪；按 Esc 触发关闭/恢复才动。
+- 修复：Game.StartRun 开头强制 Time.timeScale=1；GameUI.StartAfterLoading 在 StartRun 后关掉残留 tabPanel/loadingRoot 并再次 Time.timeScale=1；ShowHud 显示 HUD 时若单机残留 tabPanel 就 SetTabPanel(false)，并在 running && !paused && !gate.active 时强制 Time.timeScale=1。

@@ -2697,7 +2697,12 @@ namespace Scavenger
         {
             yield return new WaitForSecondsRealtime(0.6f);
             Game.Instance.StartRun(m);
+            // 彻底清掉可能残留的 TAB 面板/加载页状态，并强制恢复正常 timeScale（无需按 Esc）
+            if (tabPanel != null && tabPanel.activeSelf) SetTabPanel(false);
+            if (loadingRoot != null) loadingRoot.SetActive(false);
+            Time.timeScale = 1f;
             ShowHud();
+            Time.timeScale = 1f;
         }
 
         public void ShowSelect()
@@ -4834,8 +4839,12 @@ namespace Scavenger
 
         public void ShowHud()
         {
+            var g0 = Game.Instance;
             HideAllPages();
+            // 残留的 TAB 面板会把它自己的 timeScale=0 留下来；显示 HUD 前先关闭并恢复
+            if (tabPanel != null && tabPanel.activeSelf && (g0 == null || g0.mode == GameMode.Single)) SetTabPanel(false);
             hudRoot.SetActive(true);
+            if (g0 != null && g0.mode == GameMode.Single && g0.running && !g0.paused && (g0.gate == null || !g0.gate.active)) Time.timeScale = 1f;
             // 若此刻祝福门正开着（例：第 4 关从第 61 波开始，StartRun 里 waves.wave=60 是 3 的倍数 → 先弹门），
             // HideAllPages 会把门一起藏掉，导致 running=false / timeScale=0 卡住（人物不动、也没怪）→ 把门重新显示出来。
             if (Game.Instance != null && Game.Instance.gate != null && Game.Instance.gate.active)

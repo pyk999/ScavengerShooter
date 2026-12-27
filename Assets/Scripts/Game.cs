@@ -173,6 +173,9 @@ namespace Scavenger
         public void StartRun(GameMode m)
         {
             mode = m;
+            // 新开一局必须恢复正常时间流速：之前可能在单机 TAB 面板/旧暂停/祝福门里把 timeScale 留成 0，
+            // 导致开局后人物不动，必须按一次 Esc 才恢复（本次修复的根因）。
+            Time.timeScale = 1f;
             GameFlow.Enter(GamePhase.Battle, "StartRun");
             disconnectNotified = false;
             waitingForRejoin = false;
