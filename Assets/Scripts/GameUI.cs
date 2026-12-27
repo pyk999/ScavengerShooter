@@ -2240,13 +2240,13 @@ namespace Scavenger
             {
                 // 主机：显示房间号（大字）+ 加入方法与本机 IP（方便排查是否在同一局域网）
                 waitingText.text = "房间号：" + g.net.roomCode;
-                SetWaitingSub("同一局域网的好友：主菜单 → 局域网联机 → 输入此房间号加入\n本机 IP " + NetManager.LocalIPv4() + "（请确认两台设备连同一个 Wi-Fi / 路由器）");
+                SetWaitingSub("同一局域网的好友：主菜单 → 局域网联机 → 输入此房间号加入\n本机 IP " + NetManager.LocalIPv4() + "（请确认两台设备连同一个 Wi-Fi / 路由器）\n本机角色：" + CharacterDef.Get(g.selectedCharacter).name);
             }
             else
             {
                 waitingText.text = g.net.status != "" ? g.net.status : "正在搜索房间…";
                 _lastWaitStatus = g.net.status;
-                SetWaitingSub("正在局域网内寻找主机…\n请确认两台设备连的是同一个 Wi-Fi / 路由器");
+                SetWaitingSub("正在局域网内寻找主机…\n请确认两台设备连的是同一个 Wi-Fi / 路由器\n本机角色：" + CharacterDef.Get(g.selectedCharacter).name);
             }
         }
 
@@ -4486,6 +4486,11 @@ namespace Scavenger
             body.name = "RoomCardBody";
             float halfH = (oh - 14f) * 0.5f;
 
+            // 联机房间里也能选择自己的角色（在点「创建房间」/「加入房间」之前切换，只循环已解锁角色）
+            var roomCharBtn = MakeButton(body, "", font, new Vector2(226f, halfH - 28f), new Vector2(176f, 34f), new Color(0.96f, 0.78f, 0.55f, 1f), CycleRoomCharacter);
+            roomCharLabel = roomCharBtn.GetComponentInChildren<Text>();
+            RefreshRoomCharLabel();
+
             var joinH = MakeText(body, "加入好友的房间", font, 24, new Vector2(0f, halfH - 38f), TextAnchor.MiddleCenter);
             joinH.color = new Color(0.24f, 0.13f, 0.06f); joinH.fontStyle = FontStyle.Bold;
 
@@ -4596,7 +4601,36 @@ namespace Scavenger
 
         Text roomCodeText;        // 房间号输入显示
         Text roomCodeDisplay;     // 创建后显示的房间号
+        Text roomCharLabel;       // 联机房间页：本机选择的角色（可循环切换已拥有角色）
         string typedRoomCode = "";
+
+        CharacterId NextOwnedRoomCharacter(CharacterId cur)
+        {
+            var all = CharacterDef.All;
+            int start = 0;
+            for (int i = 0; i < all.Length; i++) if (all[i].id == cur) start = i;
+            for (int k = 1; k <= all.Length; k++)
+            {
+                var id = all[(start + k) % all.Length].id;
+                if (CharacterUnlocked(id)) return id;
+            }
+            return cur;
+        }
+
+        // 联机房间页「角色：岚 ▸」按钮：循环切换本机已解锁（已拥有）的角色；主机/客机各自在创建/加入前选
+        void CycleRoomCharacter()
+        {
+            var nxt = NextOwnedRoomCharacter(Game.Instance.selectedCharacter);
+            Game.Instance.selectedCharacter = nxt;
+            RefreshRoomCharLabel();
+            Game.Instance.Notify("已选择角色：" + CharacterDef.Get(nxt).name);
+        }
+
+        void RefreshRoomCharLabel()
+        {
+            if (roomCharLabel == null) return;
+            roomCharLabel.text = "角色：" + CharacterDef.Get(Game.Instance.selectedCharacter).name + " ▸";
+        }
 
         void OnCreateRoom()
         {
@@ -4649,6 +4683,7 @@ namespace Scavenger
             GameFlow.Enter(GamePhase.RoomLobby, "ShowRoomList");
             HideAllPages();
             PlayMusic(MusicManager.Menu);
+            RefreshRoomCharLabel();
             roomRoot.SetActive(true);
             typedRoomCode = "";
             RefreshRoomCodeSlots();

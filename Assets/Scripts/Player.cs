@@ -283,6 +283,10 @@ namespace Scavenger
                     // 联机客机：命中判定归主机，本地只发「开火请求」；主机回显箭矢后再做表现
                     if (Game.Instance.net != null && Game.Instance.net.connected)
                         Game.Instance.net.SendArrow(spawnPos, dir, dmg, pierce, crit, playerId);
+                    // 客机本地立即生成“只做表现”的箭（ghost 怪不参与本地命中，不会重复结算）；
+                    // 这样即使主机回显延迟/丢包，客机也一定看得到自己的箭矢、拖尾与不同祝福箭外观。
+                    Game.Instance.SpawnArrow(spawnPos, dir, dmg, pierce, crit, steal, playerId, stats.arrowRange, arrowKey,
+                        explosive, slowHit, echoLv, sizeMult, null);
                 }
                 else
                 {

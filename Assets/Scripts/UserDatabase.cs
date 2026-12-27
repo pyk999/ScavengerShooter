@@ -167,7 +167,7 @@ namespace Scavenger
         // 导出当前普通账号（含随机盐 + SHA256 哈希，不含明文密码）
         public static string ExportCloudAccountJson()
         {
-            if (Current == null || Current.isGuest || Current.isAdmin) return "";
+            if (Current == null || Current.isGuest) return "";
             return JsonUtility.ToJson(Current, false);
         }
 
@@ -182,7 +182,7 @@ namespace Scavenger
             try { acc = JsonUtility.FromJson<UserAccount>(json); } catch { acc = null; }
             if (acc == null || string.IsNullOrEmpty(acc.username)) { error = "云端账号存档损坏"; return false; }
             if (acc.username != username) { error = "云端账号与输入账号不一致"; return false; }
-            if (acc.isGuest || acc.isAdmin) { error = "云端存档不是普通账号"; return false; }
+            if (acc.isGuest) { error = "云端存档不能是游客账号"; return false; }
             if (HashPassword(password, acc.salt) != acc.passwordHash) { error = "账号或密码错误（云端账号密码不匹配）"; return false; }
             var local = db.users.Find(u => u.username == username);
             if (local != null)

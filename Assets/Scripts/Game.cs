@@ -1646,6 +1646,24 @@ namespace Scavenger
             }
         }
 
+        // 客机收到主机命中特效：受击爆点 + 火花（暴击则爆星），让客机也能看到自己/队友的命中反馈
+        public void OnRemoteHitFx(float x, float y, bool crit)
+        {
+            if (mode != GameMode.Client || fx == null) return;
+            Vector2 p = new Vector2(x, y);
+            fx.SpawnHitFlash("fx_monster_hit", p, 0.10f);
+            fx.SpawnBurst(crit ? "fx_crit_burst" : "fx_hit_spark", p, 0.55f, 1.15f, 0.25f, true);
+            // 顺带让最近的镜像怪闪白/弹缩
+            Enemy best = null; float bd = 80f * 80f;
+            foreach (var e in activeEnemies)
+            {
+                if (e == null || !e.gameObject.activeSelf) continue;
+                float d = ((Vector2)e.transform.position - p).sqrMagnitude;
+                if (d < bd) { bd = d; best = e; }
+            }
+            if (best != null && best.ghost) best.PlayGhostHitVisual(crit);
+        }
+
         // 主机一次性事件：关卡完成 / 通关 / 全员倒地结算
         public void OnHostEvent(string k)
         {

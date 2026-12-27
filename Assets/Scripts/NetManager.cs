@@ -435,6 +435,12 @@ namespace Scavenger
             Send("{\"type\":\"ev\",\"k\":\"" + k + "\"}");
         }
 
+        // 主机 → 客机：命中瞬间特效（客机没有本地命中判定，需要这份显式反馈）
+        public void SendHitFx(Vector2 pos, bool crit)
+        {
+            if (!isHost || !connected) return;
+            Send("{\"type\":\"hit\",\"x\":" + F1(pos.x) + ",\"y\":" + F1(pos.y) + ",\"crit\":" + (crit ? "true" : "false") + "}");
+        }
         // 联机暂停/继续（任一方都可发起，双方同步冻结）
         public void SendPause(bool paused)
         {
@@ -536,6 +542,10 @@ namespace Scavenger
                     if (!isHost && Game.Instance != null)
                         Game.Instance.OnRemoteGateApply(d["h"] as string, d["c"] as string);
                     break;
+                case "hit":
+                    if (!isHost && Game.Instance != null)
+                        Game.Instance.OnRemoteHitFx(ToF(d["x"]), ToF(d["y"]), d.ContainsKey("crit") && d["crit"] is bool && (bool)d["crit"]);
+                    break;
             }
         }
 
@@ -563,7 +573,7 @@ namespace Scavenger
             {
                 // 客机开火请求：在主机上生成真实箭矢（伤害/击杀/掉落都按主人计算），再回显给客机当画面
                 g.SpawnArrow(pos, dir, dmg, pierce, crit, 0f, owner, 0f);
-                SendArrow(pos, dir, dmg, pierce, crit, owner);
+                // 客机已在自己本地立即生成表现箭，主机不再回显 client 的原箭（只回显主机自己的箭），避免重复
             }
             else if (!isHost && g.mode == GameMode.Client)
             {

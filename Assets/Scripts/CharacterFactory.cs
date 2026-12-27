@@ -346,10 +346,10 @@ namespace Scavenger
         {
             // x = 左翼根所在上背左侧像素；右翼根 = 101 - x（关于脊柱中线 50.5 对称）
             // 两只翅膀各自独立挂在背部左右两侧肩胛，翼根不再共用中心点
-            { "lan",  new Vector3(43.0f, 43f, 0.52f) },   // 岚：左 43 / 右 58
-            { "mei",  new Vector3(43.0f, 43f, 0.54f) },   // 梅：左 43 / 右 58
-            { "yan",  new Vector3(42.0f, 41f, 0.52f) },   // 砚：左 42 / 右 59
-            { "ying", new Vector3(42.5f, 41f, 0.54f) },   // 影：左 42.5 / 右 58.5
+            { "lan",  new Vector3(24.0f, 43f, 0.48f) },   // 岚：左 24 / 右 77 —— 上背外侧肩胛，羽翼从身体两侧展开
+            { "mei",  new Vector3(24.0f, 43f, 0.50f) },   // 梅：左 24 / 右 77
+            { "yan",  new Vector3(22.0f, 42f, 0.48f) },   // 砚：左 22 / 右 79
+            { "ying", new Vector3(23.0f, 42f, 0.50f) },   // 影：左 23 / 右 78
         };
 
         static Sprite LoadWingSprite(string path, Vector2 pivotNorm)
@@ -488,10 +488,10 @@ namespace Scavenger
                 body.sortingOrder = 5;
                 rig.bodyRenderer = body;
                 // 精英怪「雾鬃巨狼」（第 1 关第 5 波 mini_01_wolf）：单张立绘 + 网格蒙皮动作（不切割），肘/膝/头/下颌/耳/鬃毛/尾都有权重
-                if (type == EnemyType.MiniBoss && level == 1 && (((wave - 1) % GameConfig.WavesPerLevel) / 5) % 3 == 0)
+                if (false && type == EnemyType.MiniBoss && level == 1 && (((wave - 1) % GameConfig.WavesPerLevel) / 5) % 3 == 0)
                     body.gameObject.AddComponent<EliteWolfMeshAnimator>();
                 // 第 5 关三只精英：火山甲壳虫王 / 熔岩炎将 / 熔岩小鬼王 → 网格蒙皮（爪/肘/腿/头/带道具一起动，不切图）
-                if (type == EnemyType.MiniBoss && level == GameConfig.LevelCount)
+                if (false && type == EnemyType.MiniBoss && level == GameConfig.LevelCount)
                 {
                     int m5 = (((wave - 1) % GameConfig.WavesPerLevel) / 5) % 3;
                     if (m5 >= 0 && m5 <= 2)

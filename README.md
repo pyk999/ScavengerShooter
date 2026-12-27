@@ -83,3 +83,11 @@ Unity 2D 像素风俯视角/横屏射击肉鸽小游戏：黄昏荒野拾荒者�
 - 祝福门双人选择：主机开门时广播两个选项（gate 消息：左/右 id + 是否里程碑门）；客机显示同一扇门并自己选，选择发 gatepick 给主机；主机等两人都选完（CompleteOnlineGate）后应用双方各自的祝福/诅咒（AddBlessing/ApplyCurse + 对应祝福金色/诅咒紫色特效），并下发 gateapply 给客机同步结算、恢复 running/timeScale。客机不能单独重roll/替换（由主机统一执行；主机重roll 后会重新广播选项）。
 - 倒地表现：Player.HandleDowned 非空——角色整体侧倒 78°、下沉 26、压扁 0.84，配血花 fx_blood_splash、冲击环 fx_shockwave、受击爆点、红色粒子，倒地期间每 1.05 秒飘暗影烟并轻微晃动；被救起 stats.Alive=true 后 RestoreDownedVisual 自动还原并出金色星屑。
 - 具体联机实机仍需两台电脑/双实例按 README 的局域网步骤验证（本环境无法真开两台）。
+
+## 2026-12-27 补充
+- 联机房间页新增「角色：XX ▸」按钮（只循环本机已解锁角色）：主机创建/客机加入前各自选择，握手后双方按最终选择重建；等待页显示本机角色。
+- 客机箭矢：Fire 时本地立即生成只做表现的箭（祝福箭外观/体积/拖尾保留，ghost 不参与本地命中），主机不再回显 client 箭避免重复；主机命中通过 hit 消息即时下发受击闪白+fx_monster_hit+fx_hit_spark/fx_crit_burst（快照掉血兜底仍在）。
+- 账号云同步修正：PlayFab Client UpdateUserData 必须用 Data:{key:string} + 顶层 Permission:Private（原 server 风格嵌套对象返回200但不落盘）；GetUserData 带 Keys。管理员 user 账号也备份/可导入。已实测：备份成功→TryCloudLogin 从云端取回并验证密码成功。
+- 网格蒙皮动作停用：精英狼+第5关3只精英恢复 BoneRig 原生整身平面弹跳/倾斜动作，不再出现单腿像3D橡皮的变形。
+- 翅膀：翼根从脊柱附近外移到上背两侧（岚/梅 左24右77, 砚 左22右79, 影 左23右78），从人物两侧展开；翼根仍固定在 body 上不随飞行移动。
+- 注意：热更只更新内容（背景等），最新联机/动画/账号等代码修复必须从 GitHub Release 下载最新完整 exe/zip；当前内容版本仍 1.0.1。

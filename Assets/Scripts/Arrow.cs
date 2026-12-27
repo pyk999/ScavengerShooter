@@ -121,6 +121,10 @@ namespace Scavenger
 
             Vector2 hitPos = transform.position;
             enemy.TakeHit(damage, isCrit, ownerId, lifeSteal, out bool died);
+            // 主机命中后立刻通知客机播命中特效（客机没有本地碰撞判定）
+            var gg = Game.Instance;
+            if (gg != null && gg.mode == GameMode.Host && gg.net != null && gg.net.connected && gg.net.partnerJoined)
+                gg.net.SendHitFx((Vector2)enemy.transform.position, isCrit);
             enemy.ApplyKnockback(velocity, 60f);  // 击退（按敌人抗性缩放）
 
             var g = Game.Instance;

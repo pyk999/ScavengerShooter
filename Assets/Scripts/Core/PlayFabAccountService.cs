@@ -88,7 +88,7 @@ namespace Scavenger
         {
             if (Application.isBatchMode) return;
             var c = UserDatabase.Current;
-            if (c == null || c.isGuest || c.isAdmin) return;
+            if (c == null || c.isGuest) return;
             if (busy) { pending = true; return; }
             busy = true;
             try
@@ -97,7 +97,7 @@ namespace Scavenger
                 {
                     pending = false;
                     c = UserDatabase.Current;
-                    if (c == null || c.isGuest || c.isAdmin) break;
+                    if (c == null || c.isGuest) break;
                     string accountJson = UserDatabase.ExportCloudAccountJson();
                     if (string.IsNullOrEmpty(accountJson)) break;
                     string key = AccountKey(c.username);
@@ -109,7 +109,7 @@ namespace Scavenger
                         break;
                     }
                     string ticket = lr.data.SessionTicket;
-                    string body = "{\"Data\":{\"scavAccountV1\":{\"Value\":" + Quote(accountJson) + ",\"Permission\":\"Private\"}}}";
+                    string body = "{\"Data\":{\"scavAccountV1\":" + Quote(accountJson) + "},\"Permission\":\"Private\"}";   // Client API: Data 的 value 是字符串，Permission 在顶层
                     var ur = JsonUtility.FromJson<PfUpdateResponse>(await Post("UpdateUserData", body, ticket));
                     if (ur != null && ur.code == 200)
                     {
@@ -145,7 +145,7 @@ namespace Scavenger
                     return;
                 }
                 string ticket = lr.data.SessionTicket;
-                string response = await Post("GetUserData", "{}", ticket);
+                string response = await Post("GetUserData", "{\"Keys\":[\"scavAccountV1\"]}", ticket);
                 string accountJson = GetUserDataValue(response, "scavAccountV1");
                 if (string.IsNullOrEmpty(accountJson))
                 {
