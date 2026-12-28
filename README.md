@@ -174,3 +174,6 @@ Unity 2D 像素风俯视角/横屏射击肉鸽小游戏：黄昏荒野拾荒者�
 
 ## 2026-12-28 朝向兜底：移动输入最高优先级
 - BoneRig.SetPose 增加：moving && |move.x|>0.01 → AimX = Sign(move.x)，即使 Player 计算 aimX 走入其他分支/冲刺锁定结束也不影响。Player 仍保留 dashFaceLock 和自动瞄准逻辑（非移动时才瞄最近目标）。
+
+## 2026-12-28 默认窗口化
+- 玩家反馈启动变成全屏。GameSettings.DefaultWindowResIndex=2（1600×900 窗口）；ResolutionIndex 缺省从 0 改为 2；ApplyResolution 首次运行若旧默认 SetRes=0 则迁移为 2 并写 SetResWindowDefaultV1=1，之后玩家仍可手动选全屏。

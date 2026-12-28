@@ -46,7 +46,8 @@ namespace Scavenger
             { 0, 0 }, { 1920, 1080 }, { 1600, 900 }, { 1366, 768 }, { 1280, 720 }, { 1024, 768 }, { 960, 540 }
         };
         public static int ResolutionCount { get { return Resolutions.GetLength(0); } }
-        public static int ResolutionIndex { get { return Mathf.Clamp(PlayerPrefs.GetInt("SetRes", 0), 0, ResolutionCount - 1); } }
+        public const int DefaultWindowResIndex = 2;   // 默认 1600×900 窗口模式（不是全屏）
+        public static int ResolutionIndex { get { return Mathf.Clamp(PlayerPrefs.GetInt("SetRes", DefaultWindowResIndex), 0, ResolutionCount - 1); } }
         public static string ResolutionLabel(int idx)
         {
             idx = Mathf.Clamp(idx, 0, ResolutionCount - 1);
@@ -62,6 +63,13 @@ namespace Scavenger
         public static void ApplyResolution()
         {
             if (Application.isEditor) return;
+            // 旧版默认 SetRes=0（全屏）；升级后首次启动自动切回 1600×900 窗口模式一次，之后仍允许玩家手动选全屏
+            if (PlayerPrefs.GetInt("SetResWindowDefaultV1", 0) == 0)
+            {
+                if (PlayerPrefs.GetInt("SetRes", DefaultWindowResIndex) == 0) PlayerPrefs.SetInt("SetRes", DefaultWindowResIndex);
+                PlayerPrefs.SetInt("SetResWindowDefaultV1", 1);
+                PlayerPrefs.Save();
+            }
             int idx = ResolutionIndex;
             if (idx == 0)
             {
